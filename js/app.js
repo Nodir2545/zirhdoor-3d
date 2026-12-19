@@ -53,7 +53,7 @@ ctl.minDistance = 1.2; ctl.maxDistance = 6; ctl.maxPolarAngle = Math.PI * 0.56; 
 
 const composer = new EffectComposer(R);
 composer.addPass(new RenderPass(scene, cam));
-const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.45, 1.0);
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.22, 0.35, 1.25);
 composer.addPass(bloom); composer.addPass(new OutputPass());
 
 /* chiroqlar */
@@ -226,7 +226,7 @@ function buildLayers(m, w, h) {
   const fN = (m.double ? p + '_f_main' : p + '_f'), bN = (m.double ? p + '_b_main' : p + '_b');
   const G = new THREE.Group(), layers = [];
   const face = (d, a, b) => { const o = new THREE.Mesh(new THREE.BoxGeometry(lw, lh, d), [mat.mdf, mat.mdf, mat.mdf, mat.mdf, a, b]); o.castShadow = true; return o; };
-  const add = (name, sub, obj) => { const i = layers.length; const lb = label(`${esc(name)}<small>${esc(sub)}</small>`, 'tl', 0); lb.position.set(lw / 2 + .02, lh * .38 - i * .19, 0); obj.add(lb); layers.push(obj); G.add(obj); };
+  const add = (name, sub, obj) => { const i = layers.length; const lb = label(`${esc(name)}<small>${esc(sub)}</small>`, 'tl', .5); lb.position.set(0, lh / 2 + .1 + (i % 2) * .2, 0); obj.add(lb); layers.push(obj); G.add(obj); };
   const thk = mm => Math.max(mm / 1000, .004);
   if (m.out.k === 'mdf') { add('Tashqi panel', `MDF ${m.out.mm} mm`, face(thk(m.out.mm), faceMat(fN), mat.mdf)); add('Tashqi po‘lat list', `${t.steelOut} mm sovuq prokat`, face(thk(t.steelOut * 2), mat.steel, mat.steel)); }
   else add('Tashqi po‘lat list + bo‘yoq', `${t.steelOut} mm, kukunli bo‘yoq`, face(thk(t.steelOut * 2), faceMat(fN), mat.steel));
@@ -242,11 +242,12 @@ function buildLayers(m, w, h) {
   add('Zichlagich (rezina)', t.seal, sg);
   add('Ichki po‘lat list', `${t.steelIn} mm sovuq prokat`, face(thk(t.steelIn * 2), mat.steel, mat.steel));
   add('Ichki panel', `MDF ${m.inn.mm} mm`, face(thk(m.inn.mm), mat.mdf, faceMat(bN)));
-  G.userData.layers = layers; G.userData.lh = lh; return G;
+  G.userData.layers = layers; G.userData.lh = lh; G.userData.sp = Math.max(.42, lw * .62); return G;
 }
 function layoutLayers(G, k) {
   const ls = G.userData.layers, n = ls.length;
-  ls.forEach((o, i) => { o.position.z = (n - 1 - i) * .26 * k - i * .012 * (1 - k); o.children.forEach(c => { if (c.isCSS2DObject) c.visible = k > .7; }); });
+  const sp = G.userData.sp || .5;
+  ls.forEach((o, i) => { o.position.x = (i - (n - 1) / 2) * sp * k; o.position.z = (n - 1 - i) * .012 * (1 - k) + .35 * k; o.rotation.y = -.3 * k; o.children.forEach(c => { if (c.isCSS2DObject) c.visible = k > .7; }); });
 }
 
 /* ================= showroom ================= */
@@ -282,10 +283,10 @@ function buildHall() {
   night.position.set(0, 4, Z0 + 9); night.rotation.y = Math.PI; world.add(night);
   const desk = box(2.2, 1.05, .7, mat.portal, .02); at(desk, -1.3, .525, 3.3); world.add(desk);
   world.add(at(box(2.2, .04, .74, mat.slat, .01), -1.3, 1.07, 3.3));
-  const lg = new THREE.Mesh(new THREE.PlaneGeometry(.7, .55), new THREE.MeshStandardMaterial({ map: img('logo_w.png'), transparent: true, emissive: '#ffffff', emissiveMap: img('logo_w.png'), emissiveIntensity: 1.6, color: '#000' }));
+  const lg = new THREE.Mesh(new THREE.PlaneGeometry(.7, .55), new THREE.MeshStandardMaterial({ map: img('logo_w.png'), transparent: true, emissive: '#ffffff', emissiveMap: img('logo_w.png'), emissiveIntensity: .8, color: '#000' }));
   lg.position.set(-1.3, .55, 3.3 - .352); lg.rotation.y = Math.PI; world.add(lg);
   // oxirgi devor logotipi
-  const big = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.52), new THREE.MeshStandardMaterial({ map: img('logo_w.png'), transparent: true, emissive: '#ffffff', emissiveMap: img('logo_w.png'), emissiveIntensity: 2.2, color: '#000' }));
+  const big = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.52), new THREE.MeshStandardMaterial({ map: img('logo_w.png'), transparent: true, emissive: '#ffffff', emissiveMap: img('logo_w.png'), emissiveIntensity: 1.0, color: '#000' }));
   big.position.set(0, 2.2, Z1 + .02); world.add(big);
   world.add(at(box(2 * AISLE, HH, WT, mat.wall), 0, HH / 2, Z1 - WT / 2));
   // skameykalar va o'simliklar
@@ -326,12 +327,12 @@ function buildBay(i) {
   g.add(at(new THREE.Mesh(new THREE.BoxGeometry(.007, H, .006), lm), -W / 2 - .02, H / 2, pd + .002), at(new THREE.Mesh(new THREE.BoxGeometry(.007, H, .006), lm), W / 2 + .02, H / 2, pd + .002), at(new THREE.Mesh(new THREE.BoxGeometry(W + .05, .007, .006), lm), 0, H + .02, pd + .002));
   // nom tablosi
   const t = T(m);
-  const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .3), new THREE.MeshStandardMaterial({ map: signTex([[m.name, 92, '#ffffff', 800, 100], [`${t.label} · po‘lat ${t.steelOut} mm · ${t.contours} kontur`, 50, '#9fd0f2', 500, 200]]), emissive: '#ffffff', emissiveIntensity: .55, emissiveMap: null, roughness: .5 }));
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .3), new THREE.MeshStandardMaterial({ map: signTex([[m.name, 92, '#ffffff', 800, 100], [`${t.label} · po‘lat ${t.steelOut} mm · ${t.contours} kontur`, 50, '#9fd0f2', 500, 200]]), emissive: '#ffffff', emissiveIntensity: .22, emissiveMap: null, roughness: .5 }));
   sg.material.emissiveMap = sg.material.map; sg.position.set(0, Math.min(HH - .35, H + .55), .02); g.add(sg);
   // ma'lumot ustuni
   const px = (W / 2 + .62) * (m.hinge === 'L' !== st.mirror[i] ? 1 : -1);
   g.add(at(box(.36, 1.2, .12, mat.portal, .02), px, .6, .35));
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(.3, .44), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#ffffff', emissiveIntensity: .9, emissiveMap: ctex(300, 440, (c, cw, chh) => {
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(.3, .44), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#ffffff', emissiveIntensity: .5, emissiveMap: ctex(300, 440, (c, cw, chh) => {
     c.fillStyle = '#0f1114'; c.fillRect(0, 0, cw, chh); c.fillStyle = '#fff'; c.font = '800 30px Montserrat,Inter,sans-serif'; c.fillText(m.id.toUpperCase(), 20, 50);
     c.fillStyle = '#1f8fd6'; c.fillRect(20, 66, 60, 4); c.font = '500 19px Inter,sans-serif'; c.fillStyle = '#cfd3d8';
     [[`Po‘lat`, `${t.steelOut}/${t.steelIn} mm`], ['Tavaqa', `${t.leafThk} mm`], ['Rezina', `${t.contours} kontur`], ['Rigel', `${t.bolts} ta`], ['O‘lcham', `${w}×${h}`]].forEach(([a, bb], k) => { c.fillStyle = '#8a9099'; c.fillText(a, 20, 120 + k * 62); c.fillStyle = '#fff'; c.font = '700 24px Inter,sans-serif'; c.fillText(bb, 20, 148 + k * 62); c.font = '500 19px Inter,sans-serif'; });
@@ -354,7 +355,7 @@ function buildBay(i) {
   const vase = new THREE.Mesh(new THREE.CylinderGeometry(.06, .08, .28, 20), mat.pot); at(vase, cs * (RW / 2 - .2), .94, zb - 1.4); g.add(vase);
   const art = new THREE.Mesh(new THREE.PlaneGeometry(.9, .62), new THREE.MeshLambertMaterial({ map: ctex(256, 180, (c, cw, chh) => { const gr = c.createLinearGradient(0, 0, cw, chh); gr.addColorStop(0, ['#c96f3d', '#3d6c8c', '#7c8f5a', '#9a6c8f'][i % 4]); gr.addColorStop(1, '#f1e6d6'); c.fillStyle = gr; c.fillRect(0, 0, cw, chh); c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.arc(cw * .65, chh * .45, 40, 0, 7); c.fill(); c.strokeStyle = '#2a2a2a'; c.lineWidth = 14; c.strokeRect(0, 0, cw, chh); }, null), emissive: '#332211', emissiveIntensity: .3 }));
   art.position.set(0, 1.55, zb - RD + .01); g.add(art);
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(.13, 20, 14), led('#ffcf8f', 2.4)); lamp.position.set(0, RH - .55, zb - 1.6); g.add(lamp);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(.13, 20, 14), led('#ffcf8f', 1.1)); lamp.position.set(0, RH - .55, zb - 1.6); g.add(lamp);
   g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, .42, 6), mat.dark), 0, RH - .21, zb - 1.6));
   g.add(at(box(.5, .04, .04, mat.wood), -cs * (RW / 2 - .03), 1.65, zb - 1.0));
   b.room = { zb, RD, RH, RW };
@@ -369,14 +370,14 @@ function buildLabStatic() {
   // shisha devor + yozuv
   for (const [a, b] of [[-AISLE, -1.4], [1.4, AISLE]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(b - a, HH), mat.glass); p.position.set((a + b) / 2, HH / 2, LAB_GLASS); g.add(p); g.add(at(box(.05, HH, .06, mat.portal), a, HH / 2, LAB_GLASS), at(box(.05, HH, .06, mat.portal), b, HH / 2, LAB_GLASS)); }
   g.add(at(box(2.8, HH - 2.6, .1, mat.portal), 0, 2.6 + (HH - 2.6) / 2, LAB_GLASS));
-  const s = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .6), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveIntensity: .9, emissiveMap: signTex([['ZIRH LAB', 110, '#ffffff', 800, 90], ['Tashqi omillar sinov zonasi', 52, '#9fd0f2', 500, 196]]) }));
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .6), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveIntensity: .4, emissiveMap: signTex([['ZIRH LAB', 110, '#ffffff', 800, 90], ['Tashqi omillar sinov zonasi', 52, '#9fd0f2', 500, 196]]) }));
   s.position.set(0, 3.05, LAB_GLASS + .06); g.add(s);
   // tashqi zona: ko'cha qoplamasi; ichki: uy
   const st1 = new THREE.Mesh(new THREE.PlaneGeometry(2 * AISLE, LAB_GLASS - LAB_DOOR), mat.asphalt); st1.rotation.x = -Math.PI / 2; st1.position.set(0, .003, (LAB_GLASS + LAB_DOOR) / 2); st1.receiveShadow = true; g.add(st1);
   const hm = new THREE.Mesh(new THREE.PlaneGeometry(2 * AISLE, LAB_DOOR - Z1), mat.roomFloor); hm.rotation.x = -Math.PI / 2; hm.position.set(0, .003, (LAB_DOOR + Z1) / 2); g.add(hm);
   g.add(at(box(2.2, .4, .9, mat.fabric, .08), -1.4, .2, -39.6), at(box(2.2, .5, .2, mat.fabric, .06), -1.4, .55, -40.0), at(box(1.6, .01, 2.2, mat.rug), -.6, .008, -38.6));
   const fl = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 1.5, 8), mat.dark); fl.position.set(1.6, .75, -39.8); g.add(fl);
-  const sh = new THREE.Mesh(new THREE.CylinderGeometry(.16, .22, .28, 24, 1, true), led('#ffd29a', 1.6)); sh.position.set(1.6, 1.6, -39.8); g.add(sh);
+  const sh = new THREE.Mesh(new THREE.CylinderGeometry(.16, .22, .28, 24, 1, true), led('#ffd29a', .9)); sh.position.set(1.6, 1.6, -39.8); g.add(sh);
   g.add(at(box(.6, .03, .12, mat.portal), 2.3, 1.2, -32.4));
 }
 function buildLabDoor() {
@@ -468,7 +469,7 @@ function poseDoor(i, side = 'out', exp = false) {
   const fov = side === 'in' ? 56 : 40;
   if (side === 'in') { const r = bays[i].room; return { p: toWorld(b, new THREE.Vector3(.25, 1.5, r.zb - r.RD + .35)), t: toWorld(b, new THREE.Vector3(0, H * .5, 0)), fov }; }
   const along = new THREE.Vector3(0, 0, 1);
-  if (exp) { const c = toWorld(b, new THREE.Vector3(0, 0, 0)); return { p: c.clone().add(b.n.clone().multiplyScalar(3.4)).add(along.clone().multiplyScalar(2.2)).setY(1.7), t: c.clone().add(b.n.clone().multiplyScalar(.9)).setY(H * .5), fov }; }
+  if (exp) { const c = toWorld(b, new THREE.Vector3(0, 0, 0)), nl = (M[i].tier === 'premium' || M[i].out.k === 'mdf') ? 7 : 6, span = nl * Math.max(.42, (leafDims(M[i], w, h).main[0] / 1000) * .62) + .6; const dd = Math.min(5.6, fitDist(H + 1.1, span * 1.3, fov)); return { p: c.clone().add(b.n.clone().multiplyScalar(dd)).add(along.clone().multiplyScalar(.4)).setY(1.45), t: c.clone().add(b.n.clone().multiplyScalar(.35)).setY(H * .52), fov }; }
   const d = Math.min(5.2, fitDist(H + .8, W + 1.5, fov));
   const c = toWorld(b, new THREE.Vector3(0, 0, 0));
   return { p: c.clone().add(b.n.clone().multiplyScalar(d)).add(along.clone().multiplyScalar(.55)).setY(Math.min(1.9, H * .56 + .2)), t: c.clone().setY(H * .5), fov };
@@ -520,7 +521,7 @@ async function goDoor(i, opts = {}) {
 function moveLights(i) {
   const b = bays[i].base, c = toWorld(b, new THREE.Vector3(0, 0, 0));
   spot.position.copy(c.clone().add(b.n.clone().multiplyScalar(2.2))).setY(HH - .15); spot.target.position.copy(c).setY(1.0);
-  spot.intensity = 26;
+  spot.intensity = 20;
   roomLight.position.copy(toWorld(b, new THREE.Vector3(0, 2.2, bays[i].room.zb - 1.6))); roomLight.intensity = 2.4;
 }
 async function toggleSide() {
@@ -544,7 +545,7 @@ function toggleExp(v) {
   const b = bays[st.cur];
   if (st.exp) {
     dispose(layersG); layersG = buildLayers(M[st.cur], ...st.sizes[st.cur]);
-    layersG.position.set(0, layersG.userData.lh / 2 + .03, .15); layersG.rotation.y = .55; b.g.add(layersG); layoutLayers(layersG, 0);
+    layersG.position.set(0, layersG.userData.lh / 2 + .03, .15); layersG.rotation.y = 0; b.g.add(layersG); layoutLayers(layersG, 0);
     flyTo(poseDoor(st.cur, 'out', true), 1.8).then(limitOrbit);
   } else { flyTo(poseDoor(st.cur), 1.6).then(limitOrbit); }
   ui.model();
@@ -714,7 +715,7 @@ function tick() {
   const dt = Math.min(clock.getDelta(), .05); time += dt;
   if (introT >= 0) {
     introT += dt;
-    ledMats.forEach(m => { const k = clamp((introT * 1.4 - (Z0 - m.userData.z) / 46 * 2.2 - .2) * 2, 0, 1); m.emissiveIntensity = k * (m.userData.floor ? 1.2 : 3.2); });
+    ledMats.forEach(m => { const k = clamp((introT * 1.4 - (Z0 - m.userData.z) / 46 * 2.2 - .2) * 2, 0, 1); m.emissiveIntensity = k * (m.userData.floor ? .5 : 1.3); });
     const k = clamp(introT / 2.6, 0, 1); hemi.intensity = .38 * k; fill.intensity = .3 * k; labLight.intensity = 1.4 * k;
     if (introT > 4) introT = -1;
   }
