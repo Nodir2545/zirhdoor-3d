@@ -322,14 +322,14 @@ function buildBay(i) {
   // portal ramka va LED
   const pw = .16, pd = .08;
   g.add(at(box(pw, H + pw, pd, mat.portal, .01), -W / 2 - pw / 2, (H + pw) / 2, pd / 2), at(box(pw, H + pw, pd, mat.portal, .01), W / 2 + pw / 2, (H + pw) / 2, pd / 2), at(box(W + 2 * pw, pw, pd, mat.portal, .01), 0, H + pw / 2, pd / 2));
-  const lm = led('#ffe2bd', 2.2);
-  g.add(at(new THREE.Mesh(new THREE.BoxGeometry(.012, H, .01), lm), -W / 2 - .02, H / 2, pd + .002), at(new THREE.Mesh(new THREE.BoxGeometry(.012, H, .01), lm), W / 2 + .02, H / 2, pd + .002), at(new THREE.Mesh(new THREE.BoxGeometry(W + .05, .012, .01), lm), 0, H + .02, pd + .002));
+  const lm = led('#ffd6a6', .55);
+  g.add(at(new THREE.Mesh(new THREE.BoxGeometry(.007, H, .006), lm), -W / 2 - .02, H / 2, pd + .002), at(new THREE.Mesh(new THREE.BoxGeometry(.007, H, .006), lm), W / 2 + .02, H / 2, pd + .002), at(new THREE.Mesh(new THREE.BoxGeometry(W + .05, .007, .006), lm), 0, H + .02, pd + .002));
   // nom tablosi
   const t = T(m);
   const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .3), new THREE.MeshStandardMaterial({ map: signTex([[m.name, 92, '#ffffff', 800, 100], [`${t.label} · po‘lat ${t.steelOut} mm · ${t.contours} kontur`, 50, '#9fd0f2', 500, 200]]), emissive: '#ffffff', emissiveIntensity: .55, emissiveMap: null, roughness: .5 }));
   sg.material.emissiveMap = sg.material.map; sg.position.set(0, Math.min(HH - .35, H + .55), .02); g.add(sg);
   // ma'lumot ustuni
-  const px = W / 2 + .62 * (m.hinge === 'L' !== st.mirror[i] ? 1 : -1);
+  const px = (W / 2 + .62) * (m.hinge === 'L' !== st.mirror[i] ? 1 : -1);
   g.add(at(box(.36, 1.2, .12, mat.portal, .02), px, .6, .35));
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(.3, .44), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#ffffff', emissiveIntensity: .9, emissiveMap: ctex(300, 440, (c, cw, chh) => {
     c.fillStyle = '#0f1114'; c.fillRect(0, 0, cw, chh); c.fillStyle = '#fff'; c.font = '800 30px Montserrat,Inter,sans-serif'; c.fillText(m.id.toUpperCase(), 20, 50);
