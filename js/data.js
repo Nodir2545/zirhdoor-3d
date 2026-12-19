@@ -24,6 +24,11 @@ export const HANDLES = {
   hitech: { label: 'Hi-tech', long: 'Hi-tech ruchka', desc: 'Qora mat, ixcham kvadrat qoplamalar va zamonaviy ruchka' },
   smart: { label: 'Elektron · Face ID', long: 'Elektron qulf (Face ID)', desc: 'Aqlli qulf: yuzni tanish va boshqa ochish usullari' }
 };
+/* Qulflash tartibi (Instagram videolaridagi eshiklar asosida) */
+export const LOCKING = {
+  mech: 'Yuqorida — suvaldali qulf (uzun kalit), pastda — silindrli qulf va ruchka; ichkaridan tungi zasov bilan yopiladi',
+  smart: 'Aqlli qulf: yuz, barmoq izi, PIN yoki karta bilan ochiladi; eshik yopilganda rigellar avtomatik qulflanadi, zaxira mexanik kalit bor'
+};
 /* Videolardagi aqlli qulflar ko'rsatgan ochish usullari */
 export const SMART = ['3D yuzni tanish (AI kamera)', 'Barmoq izi', 'PIN-kod', 'IC karta / NFC', 'Telefon ilovasi', 'Mexanik zaxira kalit', 'Ichki video-ekran (ko‘zcha o‘rnida)'];
 
@@ -56,28 +61,28 @@ export const MODELS = [
   { id: 'zd-01', name: 'ZD-01 Klassik', tier: 'standart', handle: 'klassik', hinge: 'L', n: 2, hw: 'chrome',
     out: { k: 'poroshok', t: 'Kukunli bo‘yoq «antik kumush», dekor chiziqlar' }, inn: { t: 'MDF 10 mm, oq yasen, klassik frezer', mm: 10 },
     desc: 'Metall tashqi tomon va oq klassik ichki panel. Kvartira va ofis uchun.' },
-  { id: 'zd-02', name: 'ZD-02 Ko‘zgu', tier: 'standart', handle: 'klassik', hinge: 'R', n: 3, hw: 'dark',
+  { id: 'zd-02', hand: [.07, .5], name: 'ZD-02 Ko‘zgu', tier: 'standart', handle: 'klassik', hinge: 'R', n: 3, hw: 'dark',
     out: { k: 'mdf', t: 'MDF 10 mm, grafit, vertikal molding', mm: 10 }, inn: { t: 'MDF 10 mm, oq, o‘rtada ko‘zgu', mm: 10 },
     desc: 'Ichki tomonida to‘liq bo‘yli ko‘zgu — dahliz uchun qulay.' },
-  { id: 'zd-08', name: 'ZD-08 Duo Klassik', tier: 'standart', handle: 'klassik', hinge: 'L', n: 2, hw: 'chrome', double: true,
+  { id: 'zd-08', hand: [.87, .52], name: 'ZD-08 Duo Klassik', tier: 'standart', handle: 'klassik', hinge: 'L', n: 2, hw: 'chrome', double: true,
     out: { k: 'poroshok', t: 'Kukunli bo‘yoq «antik», dekor chiziqlar' }, inn: { t: 'MDF 10 mm, oq, klassik filenka', mm: 10 },
     desc: 'Keng kirish uchun 1,5 tavaqali eshik: katta tavaqa har kuni, kichigi kerak bo‘lganda ochiladi.' },
-  { id: 'zd-03', name: 'ZD-03 Grafit Line', tier: 'comfort', handle: 'hitech', hinge: 'R', n: 3, hw: 'dark',
+  { id: 'zd-03', hand: [.07, .5], name: 'ZD-03 Grafit Line', tier: 'comfort', handle: 'hitech', hinge: 'R', n: 3, hw: 'dark',
     out: { k: 'mdf', t: 'MDF 16 mm, grafit, vertikal reyka frezer', mm: 16 }, inn: { t: 'MDF 10 mm, oq, klassik filenka', mm: 10 },
     desc: 'Zamonaviy reyka bezakli tashqi panel, klassik oq ichki tomon.' },
-  { id: 'zd-04', name: 'ZD-04 Beton Loft', tier: 'comfort', handle: 'hitech', hinge: 'R', n: 3, hw: 'dark',
+  { id: 'zd-04', hand: [.07, .535], name: 'ZD-04 Beton Loft', tier: 'comfort', handle: 'hitech', hinge: 'R', n: 3, hw: 'dark',
     out: { k: 'mdf', t: 'MDF 16 mm, beton + gorizontal reyka, qora shisha chiziq', mm: 16 }, inn: { t: 'MDF 16 mm, oq, geometrik frezer', mm: 16 },
     desc: 'Loft uslubidagi beton tekstura va qora shisha qo‘yilmasi.' },
-  { id: 'zd-09', name: 'ZD-09 Duo Grafit', tier: 'comfort', handle: 'hitech', hinge: 'L', n: 2, hw: 'dark', double: true,
+  { id: 'zd-09', hand: [.9, .53], name: 'ZD-09 Duo Grafit', tier: 'comfort', handle: 'hitech', hinge: 'L', n: 2, hw: 'dark', double: true,
     out: { k: 'mdf', t: 'MDF 10 mm, grafit, vertikal reyka', mm: 10 }, inn: { t: 'MDF 10 mm, oq, klassik filenka', mm: 10 },
     desc: 'Grafit reykali 1,5 tavaqali eshik — xususiy uy va ofis uchun. Ikkala tavaqa ochilganda kirish to‘liq kengayadi.' },
-  { id: 'zd-05', name: 'ZD-05 Romb Wood', tier: 'premium', handle: 'hitech', hinge: 'R', n: 3, hw: 'dark',
+  { id: 'zd-05', hand: [.1, .535], name: 'ZD-05 Romb Wood', tier: 'premium', handle: 'hitech', hinge: 'R', n: 3, hw: 'dark',
     out: { k: 'mdf', t: 'MDF 16 mm, yong‘oq + 3D romb panel, qora shisha', mm: 16 }, inn: { t: 'MDF 16 mm, oq, vertikal reyka', mm: 16 },
     desc: 'Yog‘och va 3D romb naqsh uyg‘unligi — hovli uyi uchun.' },
-  { id: 'zd-06', name: 'ZD-06 Geometriya', tier: 'premium', handle: 'hitech', hinge: 'L', n: 3, hw: 'dark',
+  { id: 'zd-06', code: 'MM 8012', hand: [.85, .5], name: 'ZD-06 Geometriya', tier: 'premium', handle: 'hitech', hinge: 'L', n: 3, hw: 'dark',
     out: { k: 'mdf', t: 'MDF 16 mm, yog‘och tekstura, geometrik frezer + qora reyka', mm: 16 }, inn: { t: 'MDF 16 mm, oq, klassik filenka', mm: 16 },
     desc: 'Geometrik kesimli yog‘och panel — eng yorqin dizayn.' },
-  { id: 'zd-07', name: 'ZD-07 Line Wood', tier: 'premium', handle: 'hitech', hinge: 'R', n: 3, hw: 'dark',
+  { id: 'zd-07', code: 'MM 8011', hand: [.13, .52], name: 'ZD-07 Line Wood', tier: 'premium', handle: 'hitech', hinge: 'R', n: 3, hw: 'dark',
     out: { k: 'mdf', t: 'MDF 16 mm, yog‘och chiziq + kulrang vertikal frezer', mm: 16 }, inn: { t: 'MDF 16 mm, oq, qora shisha qo‘yilmalar', mm: 16 },
     desc: 'Sokin kulrang reyka va issiq yog‘och chizig‘i.' },
   { id: 'zd-10', name: 'ZD-10 Smart Line', tier: 'premium', handle: 'smart', hinge: 'R', n: 3, hw: 'dark', lock: [.06, .55],

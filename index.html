@@ -43,7 +43,8 @@ body.cine::before,body.cine::after{height:6vh}
 #intro{position:fixed;inset:0;z-index:20;background:radial-gradient(ellipse at 50% 60%,#1b1d21 0,#060607 70%);display:grid;place-items:center;text-align:center;padding:24px;transition:opacity 1.2s ease,visibility 1.2s}
 body.in #intro{opacity:0;visibility:hidden}
 #intro img{width:min(46vw,220px);display:block;margin:0 auto 22px}
-#intro h1{font-size:clamp(28px,5vw,48px);font-weight:800}
+#intro h1{font-size:clamp(34px,6vw,56px);font-weight:800}
+#intro .sub{font:600 clamp(18px,2.4vw,24px) Montserrat,sans-serif;color:var(--warm);margin:8px 0 0}
 #intro p{color:var(--mute);margin:12px auto 26px;max-width:46ch}
 .load{width:min(70vw,320px);height:3px;background:#222;border-radius:3px;margin:0 auto 26px;overflow:hidden}
 #bar{height:100%;width:0;background:var(--warm);transition:width .3s}
@@ -53,7 +54,8 @@ body.in #intro{opacity:0;visibility:hidden}
 <div id="intro">
   <div>
     <img src="tex/logo_w.png" alt="ZIRHDOOR">
-    <h1>3D virtual showroom</h1>
+    <h1>Xush kelibsiz!</h1>
+    <p class="sub">ZIRHDOOR 3D virtual showroomi</p>
     <p>Do‘kon ichiga kiring: har bir eshikni yaqindan ko‘ring, oching, ichki tuzilishini va tashqi omillarga chidamliligini sinab ko‘ring.</p>
     <div class="load"><div id="bar"></div></div>
     <button id="enter" disabled>Showroomga kirish</button>
