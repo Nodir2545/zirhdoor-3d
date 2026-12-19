@@ -7,7 +7,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { DRAFT, TIERS, SIZES, MODELS as M, FACTORS } from './data.js';
+import { DRAFT, TIERS, SIZES, MODELS as M, FACTORS, HANDLES, SMART, CONTACT, VIDEOS } from './data.js';
 
 /* ================= umumiy ================= */
 const $ = id => document.getElementById(id);
@@ -22,10 +22,10 @@ const MOBILE = matchMedia('(pointer:coarse)').matches || innerWidth < 760;
 const RM = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 const AISLE = 3, WT = 0.25, HH = 3.6, F = 0.07, BOT = 0.02, GAP = 0.004, MAINFRAC = 0.68;
-const Z0 = 5, Z1 = -41, LAB_GLASS = -31, LAB_DOOR = -36;
+const Z0 = 5, Z1 = -48, LAB_GLASS = -38, LAB_DOOR = -43;
 
 const st = {
-  cur: 0, mode: 'intro', side: 'out', exp: false, factor: null, tour: false, hd: !MOBILE,
+  cur: 0, mode: 'intro', filter: 'all', side: 'out', exp: false, factor: null, tour: false, hd: !MOBILE,
   sizes: M.map(m => SIZES[kind(m)].std[SIZES[kind(m)].def].slice()), mirror: M.map(() => false)
 };
 if (!DRAFT) $('draft').remove();
@@ -63,10 +63,10 @@ const spot = new THREE.SpotLight('#fff1dc', 0, 9, 0.62, 0.65, 1.4);
 spot.castShadow = true; spot.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048); spot.shadow.bias = -0.0005; spot.shadow.radius = 3;
 scene.add(spot, spot.target);
 const roomLight = new THREE.PointLight('#ffc98a', 0, 6, 1.6); scene.add(roomLight);
-const labLight = new THREE.DirectionalLight('#ffffff', 0); labLight.position.set(1.5, 5, -30); labLight.target.position.set(0, 1, -36);
+const labLight = new THREE.DirectionalLight('#ffffff', 0); labLight.position.set(1.5, 5, LAB_GLASS + 1); labLight.target.position.set(0, 1, LAB_DOOR);
 labLight.castShadow = true; labLight.shadow.mapSize.set(1024, 1024); Object.assign(labLight.shadow.camera, { left: -4, right: 4, top: 4, bottom: -1, near: 1, far: 14 });
 scene.add(labLight, labLight.target);
-const homeLight = new THREE.PointLight('#ffb870', 0, 7, 1.5); homeLight.position.set(-1, 2.4, -38.6); scene.add(homeLight);
+const homeLight = new THREE.PointLight('#ffb870', 0, 7, 1.5); homeLight.position.set(-1, 2.4, LAB_DOOR - 2.6); scene.add(homeLight);
 
 /* ================= teksturalar ================= */
 const MAXA = R.capabilities.getMaxAnisotropy();
@@ -162,7 +162,7 @@ function dispose(g) { if (!g) return; g.traverse(o => { if (o.geometry) o.geomet
 function leafDims(m, w, h) {
   const lw = w - 2 * F * 1000 - 2 * GAP * 1000, lh = h - F * 1000 - BOT * 1000 - 2 * GAP * 1000;
   if (!m.double) return { main: [lw, lh] };
-  const s = lw - GAP * 1000; return { main: [s * MAINFRAC, lh], narrow: [s * (1 - MAINFRAC), lh] };
+  const s = lw - GAP * 1000, f = m.mainFrac || MAINFRAC; return { main: [s * f, lh], narrow: [s * (1 - f), lh] };
 }
 /* oldi tomoni lokal +z ga qaragan, quti oldi z=0 da */
 function buildDoor(m, w, h, mirror, opt = {}) {
@@ -215,7 +215,8 @@ function buildDoor(m, w, h, mirror, opt = {}) {
   };
   const x0 = -W / 2 + F + GAP, x1 = W / 2 - F - GAP;
   if (!m.double) { m.hinge === 'L' ? mk(L.main[0] / 1000, p + '_f', p + '_b', 'L', x0, m.n) : mk(L.main[0] / 1000, p + '_f', p + '_b', 'R', x1, m.n); }
-  else { mk(L.main[0] / 1000, p + '_f_main', p + '_b_main', 'L', x0, 2, false); mk(L.narrow[0] / 1000, p + '_f_narrow', p + '_b_narrow', 'R', x1, 2, true); }
+  else if (m.hinge === 'L') { mk(L.main[0] / 1000, p + '_f_main', p + '_b_main', 'L', x0, 2, false); mk(L.narrow[0] / 1000, p + '_f_narrow', p + '_b_narrow', 'R', x1, 2, true); }
+  else { mk(L.main[0] / 1000, p + '_f_main', p + '_b_main', 'R', x1, 2, false); mk(L.narrow[0] / 1000, p + '_f_narrow', p + '_b_narrow', 'L', x0, 2, true); }
   g.scale.x = mirror ? -1 : 1;
   return { g, leaves, pick, W, H, LT, lh, y0, L };
 }
@@ -290,8 +291,8 @@ function buildHall() {
   big.position.set(0, 2.2, Z1 + .02); world.add(big);
   world.add(at(box(2 * AISLE, HH, WT, mat.wall), 0, HH / 2, Z1 - WT / 2));
   // skameykalar va o'simliklar
-  for (const z of [-5.6, -18.4]) { world.add(at(box(1.8, .42, .5, mat.slat, .03), 0, .45, z)); world.add(at(box(.08, .42, .44, mat.portal), -.8, .21, z), at(box(.08, .42, .44, mat.portal), .8, .21, z)); }
-  for (let i = 0; i < 8; i++) plant(i % 2 === 0 ? -AISLE + .45 : AISLE - .45, -4.8 - i * 3.2);
+  for (const z of [-5.6, -18.4, -31.2]) { world.add(at(box(1.8, .42, .5, mat.slat, .03), 0, .45, z)); world.add(at(box(.08, .42, .44, mat.portal), -.8, .21, z), at(box(.08, .42, .44, mat.portal), .8, .21, z)); }
+  for (let i = 0; i < 10; i++) plant(i % 2 === 0 ? -AISLE + .45 : AISLE - .45, -4.8 - i * 3.2);
   plant(1.6, 3.6); plant(-2.6, 2.4);
 }
 function plant(x, z) {
@@ -327,7 +328,7 @@ function buildBay(i) {
   g.add(at(new THREE.Mesh(new THREE.BoxGeometry(.007, H, .006), lm), -W / 2 - .02, H / 2, pd + .002), at(new THREE.Mesh(new THREE.BoxGeometry(.007, H, .006), lm), W / 2 + .02, H / 2, pd + .002), at(new THREE.Mesh(new THREE.BoxGeometry(W + .05, .007, .006), lm), 0, H + .02, pd + .002));
   // nom tablosi
   const t = T(m);
-  const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .3), new THREE.MeshStandardMaterial({ map: signTex([[m.name, 92, '#ffffff', 800, 100], [`${t.label} · po‘lat ${t.steelOut} mm · ${t.contours} kontur`, 50, '#9fd0f2', 500, 200]]), emissive: '#ffffff', emissiveIntensity: .22, emissiveMap: null, roughness: .5 }));
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .3), new THREE.MeshStandardMaterial({ map: signTex([[m.name, 92, '#ffffff', 800, 100], [`${t.label} · ${HANDLES[m.handle].label} · po‘lat ${t.steelOut} mm`, 50, '#9fd0f2', 500, 200]]), emissive: '#ffffff', emissiveIntensity: .22, emissiveMap: null, roughness: .5 }));
   sg.material.emissiveMap = sg.material.map; sg.position.set(0, Math.min(HH - .35, H + .55), .02); g.add(sg);
   // ma'lumot ustuni
   const px = (W / 2 + .62) * (m.hinge === 'L' !== st.mirror[i] ? 1 : -1);
@@ -335,7 +336,7 @@ function buildBay(i) {
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(.3, .44), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#ffffff', emissiveIntensity: .5, emissiveMap: ctex(300, 440, (c, cw, chh) => {
     c.fillStyle = '#0f1114'; c.fillRect(0, 0, cw, chh); c.fillStyle = '#fff'; c.font = '800 30px Montserrat,Inter,sans-serif'; c.fillText(m.id.toUpperCase(), 20, 50);
     c.fillStyle = '#1f8fd6'; c.fillRect(20, 66, 60, 4); c.font = '500 19px Inter,sans-serif'; c.fillStyle = '#cfd3d8';
-    [[`Po‘lat`, `${t.steelOut}/${t.steelIn} mm`], ['Tavaqa', `${t.leafThk} mm`], ['Rezina', `${t.contours} kontur`], ['Rigel', `${t.bolts} ta`], ['O‘lcham', `${w}×${h}`]].forEach(([a, bb], k) => { c.fillStyle = '#8a9099'; c.fillText(a, 20, 120 + k * 62); c.fillStyle = '#fff'; c.font = '700 24px Inter,sans-serif'; c.fillText(bb, 20, 148 + k * 62); c.font = '500 19px Inter,sans-serif'; });
+    [[`Po‘lat`, `${t.steelOut}/${t.steelIn} mm`], ['Tavaqa', `${t.leafThk} mm`], ['Rezina', `${t.contours} kontur`], ['Qulf', HANDLES[m.handle].label], ['O‘lcham', `${w}×${h}`]].forEach(([a, bb], k) => { c.fillStyle = '#8a9099'; c.fillText(a, 20, 120 + k * 62); c.fillStyle = '#fff'; c.font = '700 24px Inter,sans-serif'; c.fillText(bb, 20, 148 + k * 62); c.font = '500 19px Inter,sans-serif'; });
   }, null) }));
   scr.position.set(px, .92, .415); g.add(scr);
   // ortidagi xona
@@ -375,10 +376,10 @@ function buildLabStatic() {
   // tashqi zona: ko'cha qoplamasi; ichki: uy
   const st1 = new THREE.Mesh(new THREE.PlaneGeometry(2 * AISLE, LAB_GLASS - LAB_DOOR), mat.asphalt); st1.rotation.x = -Math.PI / 2; st1.position.set(0, .003, (LAB_GLASS + LAB_DOOR) / 2); st1.receiveShadow = true; g.add(st1);
   const hm = new THREE.Mesh(new THREE.PlaneGeometry(2 * AISLE, LAB_DOOR - Z1), mat.roomFloor); hm.rotation.x = -Math.PI / 2; hm.position.set(0, .003, (LAB_DOOR + Z1) / 2); g.add(hm);
-  g.add(at(box(2.2, .4, .9, mat.fabric, .08), -1.4, .2, -39.6), at(box(2.2, .5, .2, mat.fabric, .06), -1.4, .55, -40.0), at(box(1.6, .01, 2.2, mat.rug), -.6, .008, -38.6));
-  const fl = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 1.5, 8), mat.dark); fl.position.set(1.6, .75, -39.8); g.add(fl);
-  const sh = new THREE.Mesh(new THREE.CylinderGeometry(.16, .22, .28, 24, 1, true), led('#ffd29a', .9)); sh.position.set(1.6, 1.6, -39.8); g.add(sh);
-  g.add(at(box(.6, .03, .12, mat.portal), 2.3, 1.2, -32.4));
+  g.add(at(box(2.2, .4, .9, mat.fabric, .08), -1.4, .2, LAB_DOOR - 3.6), at(box(2.2, .5, .2, mat.fabric, .06), -1.4, .55, LAB_DOOR - 4.0), at(box(1.6, .01, 2.2, mat.rug), -.6, .008, LAB_DOOR - 2.6));
+  const fl = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 1.5, 8), mat.dark); fl.position.set(1.6, .75, LAB_DOOR - 3.8); g.add(fl);
+  const sh = new THREE.Mesh(new THREE.CylinderGeometry(.16, .22, .28, 24, 1, true), led('#ffd29a', .9)); sh.position.set(1.6, 1.6, LAB_DOOR - 3.8); g.add(sh);
+  
 }
 function buildLabDoor() {
   dispose(lab.wallG); const i = st.cur, m = M[i], [w, h] = st.sizes[i], W = w / 1000, H = h / 1000;
@@ -394,7 +395,7 @@ function buildLabDoor() {
   const cb = new THREE.Group(); const cm2 = new THREE.MeshStandardMaterial({ color: '#b3271e', metalness: .6, roughness: .4 });
   const bar = new THREE.Mesh(new THREE.CylinderGeometry(.014, .014, .9, 10), cm2); bar.rotation.z = Math.PI / 2; bar.position.x = .45; cb.add(bar);
   const tip = new THREE.Mesh(new THREE.CylinderGeometry(.014, .01, .12, 10), cm2); tip.rotation.x = Math.PI / 2; tip.position.set(0, 0, -.05); cb.add(tip);
-  const lx = (m.hinge === 'L') !== st.mirror[i] ? W / 2 - F : -(W / 2 - F); cb.position.set(lx, H * .48, .06); cb.rotation.y = lx > 0 ? -.5 : Math.PI + .5; cb.visible = false; G.add(cb); lab.bar = cb;
+  const mw = leafDims(m, w, h).main[0] / 1000, hl = (m.hinge === 'L') !== st.mirror[i]; const lx = m.double ? (hl ? -W / 2 + F + mw : W / 2 - F - mw) : (hl ? W / 2 - F : -(W / 2 - F)); cb.position.set(lx, H * .48, .06); cb.rotation.y = lx > 0 ? -.5 : Math.PI + .5; cb.visible = false; G.add(cb); lab.bar = cb;
   // yorliqlar
   dispose(lab.labels); lab.labels = new THREE.Group(); world.add(lab.labels);
   lab.lOut = label('', 'temp'); lab.lOut.position.set(-W / 2 - .7, 2.3, LAB_DOOR + 2.2);
@@ -475,7 +476,7 @@ function poseDoor(i, side = 'out', exp = false) {
   return { p: c.clone().add(b.n.clone().multiplyScalar(d)).add(along.clone().multiplyScalar(.55)).setY(Math.min(1.9, H * .56 + .2)), t: c.clone().setY(H * .5), fov };
 }
 function poseLab(side = 'out') {
-  return side === 'in' ? { p: new THREE.Vector3(-1.7, 1.55, -40.2), t: new THREE.Vector3(0, 1.1, LAB_DOOR), fov: 52 }
+  return side === 'in' ? { p: new THREE.Vector3(-1.7, 1.55, LAB_DOOR - 4.2), t: new THREE.Vector3(0, 1.1, LAB_DOOR), fov: 52 }
     : { p: new THREE.Vector3(MOBILE ? 2.2 : 2.9, 1.8, LAB_GLASS - .6), t: new THREE.Vector3(-.1, 1.15, LAB_DOOR + .3), fov: MOBILE ? 52 : 44 };
 }
 function flyTo(pose, dur = 2.2, via) {
@@ -494,7 +495,7 @@ function stepFly(dt) {
 }
 function limitOrbit() {
   if (st.mode === 'door' && st.side === 'out') { const n = bays[st.cur].base.n; const az = Math.atan2(n.x, n.z); ctl.minAzimuthAngle = az - .9; ctl.maxAzimuthAngle = az + .9; ctl.maxDistance = 5.4; }
-  else { ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; ctl.maxDistance = st.mode === 'lab' ? 7 : 3.2; }
+  else { ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; ctl.maxDistance = st.mode === 'lab' ? 7 : st.mode === 'video' ? 6 : 3.2; }
 }
 
 /* ================= harakatlar ================= */
@@ -510,7 +511,7 @@ async function goDoor(i, opts = {}) {
   const prev = st.cur; const wasLab = st.mode === 'lab';
   if (bays[prev] && bays[prev].door) bays[prev].door.leaves.forEach(l => l.target = 0);
   if (st.exp) toggleExp(false);
-  st.cur = i; st.mode = 'door'; st.side = 'out'; setFactor(null);
+  const wasVid = st.mode === 'video'; st.cur = i; st.mode = 'door'; st.side = 'out'; setFactor(null);
   showLabels(lab.labels, false); ui.model(); hashSet(M[i].id);
   moveLights(i);
   const pose = poseDoor(i);
@@ -570,7 +571,7 @@ async function tour(on) {
     await wait(1200); setLeaf('all', 0); activeDoor().leaves.forEach(l => { if (!l.narrow) l.target = 1; }); ui.leafBtns();
     await wait(2200); if (M[i].double && st.tour) { setLeaf('narrow', 1); await wait(1800); }
     if (!st.tour || tok !== tourTok) break; setLeaf('all', 0); await wait(1300);
-    i = (i + 1) % M.length;
+    const v = visIdx(); i = v[(v.indexOf(i) + 1) % v.length] ?? (i + 1) % M.length;
   }
 }
 
@@ -585,7 +586,8 @@ function specRows(i) {
   const hs = (m.hinge === 'L') !== mir ? 'Chap' : 'O‘ng';
   return [['Turi', m.double ? '1,5 tavaqali: katta tavaqa + kichik tavaqa (alohida ochiladi, shpingalet bilan)' : 'Bir tavaqali'], ['Tashqi po‘lat list', `${t.steelOut} mm, sovuq prokat`], ['Ichki po‘lat list', `${t.steelIn} mm, sovuq prokat`],
     ['Quti (korobka)', `egilgan profil ${t.frameSteel} mm, chuqurligi ${t.frameDepth} mm`], ['Tavaqa qalinligi', `${t.leafThk} mm`], ['Zichlagich (rezina)', t.seal], ['To‘ldirgich', t.filler], ['Qovurg‘alar', t.ribs],
-    ['Qulflar', `2 ta mustaqil: silindrli + suvaldali, ${t.bolts} ta rigel, zirhli qoplama; ichkaridan tungi zasov`], ['Petlyalar', `${m.double ? '2+2' : m.n} ta, ${t.hingeTxt}; ${t.pins} ta yechilishga qarshi shtir`],
+    ['Ruchka / qulf turi', `${HANDLES[m.handle].long} — ${HANDLES[m.handle].desc}`],
+    ['Qulflar', m.handle === 'smart' ? `Aqlli elektron qulf: ${SMART.join(', ')}; ${t.bolts} ta rigel` : `2 ta mustaqil: silindrli + suvaldali, ${t.bolts} ta rigel, zirhli qoplama; ichkaridan tungi zasov`], ['Petlyalar', `${m.double ? '2+2' : m.n} ta, ${t.hingeTxt}; ${t.pins} ta yechilishga qarshi shtir`],
     ['Tashqi bezak', m.out.t], ['Ichki bezak', m.inn.t], ['O‘lcham (quti)', `${fmt(w)} × ${fmt(h)} mm`], ['Tavaqa', `${lf} mm`], ['Ochilish', `${hs}, tashqariga`], ['Taxminiy og‘irlik', `≈ ${fmt(weight(m, w, h))} kg`]];
 }
 function clampSize(m, w, h) { const S = SIZES[kind(m)]; return [clamp(Math.round(w / 10) * 10 || S.std[0][0], S.w[0], S.w[1]), clamp(Math.round(h / 10) * 10 || S.std[0][1], S.h[0], S.h[1])]; }
@@ -597,12 +599,18 @@ function setSize(w, h) {
 function setHinge(side) { const i = st.cur, m = M[i]; st.mirror[i] = m.hinge !== side; buildBay(i); if (st.mode === 'lab') { buildLabDoor(); setFactor(st.factor); } ui.panel(); }
 
 /* ================= UI ================= */
+const FILTERS = [['all', 'Hammasi'], ['standart', 'Standart'], ['comfort', 'Comfort'], ['premium', 'Premium'], ['klassik', 'Klassik ruchka'], ['hitech', 'Hi-tech ruchka'], ['smart', 'Elektron · Face ID'], ['double', '1,5 tavaqali']];
+const passes = m => st.filter === 'all' || m.tier === st.filter || m.handle === st.filter || (st.filter === 'double' && m.double);
+const visIdx = () => M.map((m, i) => i).filter(i => passes(M[i]));
 let hashLock = false;
 function hashSet(h) { if (location.hash !== '#' + h) { hashLock = true; history.replaceState(null, '', '#' + h); } }
 const ui = {
   strip() {
-    $('strip').innerHTML = M.map((m, i) => `<button class="card" data-i="${i}" aria-current="${st.mode === 'door' && i === st.cur}"><img src="tex/${m.id.replace('-', '')}_thumb.jpg" alt=""><span><b>${esc(m.name)}</b><small>${m.double ? '1,5 tavaqali' : T(m).label}</small></span></button>`).join('')
-      + `<button class="card lab" data-lab="1" aria-current="${st.mode === 'lab'}"><span class="ico">LAB</span><span><b>Tashqi omillar</b><small>sinov zonasi</small></span></button>`;
+    $('filt').innerHTML = FILTERS.map(([k, n]) => `<button data-f="${k}" aria-pressed="${st.filter === k}">${n}</button>`).join('');
+    $('strip').innerHTML = M.map((m, i) => passes(m) ? `<button class="card" data-i="${i}" aria-current="${st.mode === 'door' && i === st.cur}"><img src="tex/${m.id.replace('-', '')}_thumb.jpg" alt=""><span><b>${esc(m.name)}</b><small>${T(m).label} · ${HANDLES[m.handle].label}${m.double ? ' · 1,5' : ''}</small></span></button>` : '').join('')
+      + `<button class="card lab" data-vid="1" aria-current="${st.mode === 'video'}"><span class="ico">▶</span><span><b>Smart lock videolar</b><small>Face ID, barmoq izi</small></span></button>`
+      + `<button class="card lab" data-lab="1" aria-current="${st.mode === 'lab'}"><span class="ico">LAB</span><span><b>Tashqi omillar</b><small>sinov zonasi</small></span></button>`
+      + `<button class="card lab" data-con="1"><span class="ico">☎</span><span><b>Bog‘lanish</b><small>manzil, telefon</small></span></button>`;
   },
   model() {
     const m = M[st.cur], lab_ = st.mode === 'lab';
@@ -611,7 +619,8 @@ const ui = {
     $('bExp').hidden = lab_; $('bExp').setAttribute('aria-pressed', st.exp);
     $('bLab').textContent = lab_ ? 'Showroomga qaytish' : 'Tashqi omillar';
     $('bTour').setAttribute('aria-pressed', st.tour); $('bTour').textContent = st.tour ? 'Kino rejimni to‘xtatish' : 'Kino rejim';
-    $('factors').hidden = !lab_; document.body.classList.toggle('inlab', lab_);
+    $('factors').hidden = !lab_; document.body.classList.toggle('inlab', lab_); document.body.classList.toggle('invid', st.mode === 'video');
+    $('bFace').hidden = !(m.handle === 'smart' && st.mode === 'door' && st.side === 'out' && !st.exp);
     ui.leafBtns(); ui.panel(); ui.factors(); ui.lower(false);
   },
   leafBtns() {
@@ -627,7 +636,8 @@ const ui = {
     const el = $('lower'); const m = M[st.cur], t = T(m);
     if (!show) { el.classList.remove('on'); return; }
     if (st.mode === 'lab') el.innerHTML = `<small>ZIRH LAB · ${esc(m.name)}</small><h2>Eshik tashqi omillarga qarshi</h2><p>Quyidagi omillardan birini tanlang — eshik qanday himoya qilishini ko‘ring</p>`;
-    else el.innerHTML = `<small>${esc(t.label)}${m.double ? '' : ' · 1 tavaqa'}</small><h2>${esc(m.name)}</h2><p>po‘lat ${t.steelOut}/${t.steelIn} mm · tavaqa ${t.leafThk} mm · ${t.contours} kontur rezina · ${t.bolts} rigel</p>`;
+    else if (st.mode === 'video') el.innerHTML = `<small>Smart lock zonasi</small><h2>Kalitsiz eshik</h2><p>${esc(SMART.slice(0, 5).join(' · '))}. Ekranga bosing — video katta ochiladi.</p>`;
+    else el.innerHTML = `<small>${esc(t.label)} · ${m.double ? '1,5 tavaqa' : '1 tavaqa'} · ${esc(HANDLES[m.handle].long)}</small><h2>${esc(m.name)}</h2><p>po‘lat ${t.steelOut}/${t.steelIn} mm · tavaqa ${t.leafThk} mm · ${t.contours} kontur rezina · ${t.bolts} rigel</p>`;
     el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
   },
   factors() {
@@ -665,9 +675,15 @@ function drawProfile(m) {
 }
 
 /* hodisalar */
-$('strip').addEventListener('click', e => { const b = e.target.closest('.card'); if (!b) return; tour(false); if (b.dataset.lab) { st.mode === 'lab' ? null : goLab(); return; } const i = +b.dataset.i; if (st.mode === 'lab') { st.cur = i; buildLabDoor(); setFactor(st.factor); ui.model(); ui.lower(true); } else goDoor(i); });
-$('prev').onclick = () => { tour(false); goDoor((st.cur + M.length - 1) % M.length); };
-$('next').onclick = () => { tour(false); goDoor((st.cur + 1) % M.length); };
+$('filt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.filter = b.dataset.f; ui.strip(); const v = visIdx(); if (st.mode === 'door' && v.length && !v.includes(st.cur)) goDoor(v[0]); $('strip').scrollTo({ left: 0, behavior: 'smooth' }); });
+$('strip').addEventListener('click', e => { const b = e.target.closest('.card'); if (!b) return; tour(false); if (b.dataset.con) { openContact(); return; } if (b.dataset.vid) { goVideo(); return; } if (b.dataset.lab) { st.mode === 'lab' ? null : goLab(); return; } const i = +b.dataset.i; if (st.mode === 'lab') { st.cur = i; buildLabDoor(); setFactor(st.factor); ui.model(); ui.lower(true); } else goDoor(i); });
+function step(d) { const v = visIdx().length ? visIdx() : M.map((m, i) => i); const k = v.indexOf(st.cur); goDoor(v[((k < 0 ? 0 : k + d) + v.length) % v.length]); }
+$('prev').onclick = () => { tour(false); step(-1); };
+$('next').onclick = () => { tour(false); step(1); };
+$('bFace').onclick = () => { tour(false); faceScan(); };
+$('bContact').onclick = () => openContact();
+$('cClose').onclick = () => $('cmodal').close();
+$('vClose').onclick = () => { $('vplayer').pause(); $('vmodal').close(); };
 $('bMain').onclick = () => { tour(false); const d = activeDoor(); const l = d.leaves.find(x => !x.narrow); l.target = l.target ? 0 : 1; if (!l.target) d.leaves.forEach(x => { if (x.narrow) x.target = 0; }); ui.leafBtns(); };
 $('bNarrow').onclick = () => { tour(false); setLeaf('narrow'); };
 $('bBoth').onclick = () => { tour(false); const d = activeDoor(); const all = d.leaves.every(l => l.target); setLeaf('all', all ? 0 : 1); };
@@ -687,7 +703,7 @@ async function copy(txt, msg) { try { await navigator.clipboard.writeText(txt); 
 $('bCopy').onclick = () => copy([`ZIRHDOOR — ${M[st.cur].name}`, ...specRows(st.cur).map(([a, b]) => `${a}: ${b}`)].join('\n'), 'Tavsif nusxalandi.');
 $('bLink').onclick = () => copy(location.href.split('#')[0] + '#' + M[st.cur].id, 'Havola nusxalandi.');
 addEventListener('keydown', e => { if (e.target.closest('input')) return; if (e.key === 'ArrowRight') $('next').click(); if (e.key === 'ArrowLeft') $('prev').click(); });
-addEventListener('hashchange', () => { if (hashLock) { hashLock = false; return; } const h = location.hash.slice(1); if (h === 'lab') goLab(); else { const i = M.findIndex(m => m.id === h); if (i >= 0) goDoor(i); } });
+addEventListener('hashchange', () => { if (hashLock) { hashLock = false; return; } const h = location.hash.slice(1); if (h === 'lab') goLab(); else if (h === 'video') goVideo(); else { const i = M.findIndex(m => m.id === h); if (i >= 0) goDoor(i); } });
 addEventListener('claude:export', e => e.detail.setRows('#strip', M.map((m, i) => ({ Model: m.name, Daraja: T(m).label, 'Po‘lat, mm': `${T(m).steelOut}/${T(m).steelIn}`, Kontur: T(m).contours, 'Tavaqa, mm': T(m).leafThk, 'O‘lcham': st.sizes[i].join('×'), Tashqi: m.out.t, Ichki: m.inn.t }))));
 
 /* eshikka bosish */
@@ -696,12 +712,129 @@ R.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY
 R.domElement.addEventListener('pointerup', e => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8 || busy || fly) return; down = null;
   const r = R.domElement.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, cam);
+  const sp = ray.intersectObjects([...vids.map(o => o.mesh), board].filter(Boolean), false)[0];
+  if (sp && sp.distance < 9) { if (sp.object === board) openContact(); else openVideo(sp.object.userData.vid); return; }
+  if (st.mode === 'video') return;
   const list = st.mode === 'lab' ? lab.door.pick : bays.flatMap(b => b.door.pick);
   const hit = ray.intersectObjects(list, false)[0]; if (!hit) return;
   const L = hit.object.userData.leafRef; tour(false);
   if (st.mode === 'door') { const bi = bays.findIndex(b => b.door.pick.includes(hit.object)); if (bi !== st.cur) { goDoor(bi); return; } }
   L.target = L.target ? 0 : 1; if (!L.narrow && !L.target) activeDoor().leaves.forEach(x => { if (x.narrow) x.target = 0; }); ui.leafBtns();
 });
+
+/* ================= zona bannerlari ================= */
+function buildZones() {
+  const seen = {};
+  M.forEach((m, i) => { if (seen[m.tier]) return; seen[m.tier] = 1;
+    const z = bays[i].base.z + 1.35, t = T(m);
+    const sub = { standart: 'Ishonchli va hamyonbop', comfort: 'Qalinroq po‘lat, 3 kontur rezina', premium: 'Eng yuqori himoya va dizayn, aqlli qulflar' }[m.tier];
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .5), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveIntensity: .35, emissiveMap: signTex([[t.label.toUpperCase(), 120, '#ffffff', 800, 92], [sub, 46, '#ffd9a8', 500, 196]]), side: THREE.DoubleSide }));
+    sg.position.set(0, HH - .62, z); world.add(sg);
+    world.add(at(box(2.64, .54, .02, mat.portal), 0, HH - .62, z - .015));
+    for (const x of [-1.1, 1.1]) world.add(at(new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, .37, 6), mat.dark), x, HH - .185, z));
+  });
+}
+
+/* ================= Face ID namoyishi ================= */
+let face = null;
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+async function faceScan() {
+  if (busy || face || st.mode !== 'door') return; const m = M[st.cur]; if (m.handle !== 'smart') return;
+  const d = bays[st.cur].door, l = d.leaves.find(x => !x.narrow);
+  if (l.target) { l.target = 0; ui.leafBtns(); await new Promise(r => setTimeout(r, 900)); }
+  busy = true;
+  const [u, v] = m.lock || [.08, .55], x = l.sgn > 0 ? u * l.lw : -(1 - u) * l.lw;
+  const g = new THREE.Group(); g.position.set(x, d.y0 + v * d.lh, .014); l.piv.add(g);
+  const add = (geo, op) => { const mm = new THREE.MeshBasicMaterial({ color: '#3fb6ff', transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }); const o = new THREE.Mesh(geo, mm); g.add(o); return o; };
+  const ring = add(new THREE.RingGeometry(.03, .036, 40), .9);
+  const sweep = add(new THREE.PlaneGeometry(.22, .006), .9); sweep.position.z = .06;
+  const corners = [];
+  for (const [cx, cy] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { const a = add(new THREE.PlaneGeometry(.05, .006), .9), b = add(new THREE.PlaneGeometry(.006, .05), .9); a.position.set(cx * .1, cy * .14, .06); b.position.set(cx * .122, cy * .12, .06); corners.push(a, b); }
+  const lb = label('Yuz skanerlanmoqda…', 'scan'); lb.position.set(0, .24, .06); g.add(lb);
+  face = { g, t: 0, l, lb, run: false, parts: [ring, sweep, ...corners], sweep, ring };
+  const wp = g.getWorldPosition(new THREE.Vector3()), n = bays[st.cur].base.n;
+  await flyTo({ p: wp.clone().add(n.clone().multiplyScalar(MOBILE ? 1.6 : 1.25)).add(V3(0, .06, .25)), t: wp.clone().add(V3(0, -.05, 0)), fov: 40 }, 1.5);
+  face.run = true; ui.lower(false);
+}
+function stepFace(dt) {
+  if (!face || !face.run) return; face.t += dt; const t = face.t, ok = t > 2;
+  const c = ok ? '#3fe08a' : '#3fb6ff'; face.parts.forEach(o => o.material.color.set(c));
+  face.sweep.position.y = ok ? 0 : Math.sin(t * 4.2) * .12; face.sweep.visible = !ok;
+  face.ring.scale.setScalar(1 + .15 * Math.sin(t * 6));
+  face.lb.element.textContent = ok ? 'Yuz tanildi ✓ Eshik ochilmoqda' : 'Yuz skanerlanmoqda…'; face.lb.element.classList.toggle('ok', ok);
+  if (t > 2.4 && !face.opened) { face.opened = true; face.l.target = 1; ui.leafBtns(); }
+  if (t > 4) { const f = face; face = null; dispose(f.g); flyTo(poseDoor(st.cur), 1.8).then(() => { limitOrbit(); busy = false; ui.lower(true); }); }
+}
+
+/* ================= smart lock video devori ================= */
+const vids = []; let vidWall = null, entered = false;
+const VZ = [3.95, 3.28, 2.61, 1.94], VC = 2.95;
+function buildVideoWall() {
+  VIDEOS.forEach((v, k) => {
+    const el = document.createElement('video'); el.src = v.src; el.muted = true; el.loop = true; el.playsInline = true; el.setAttribute('playsinline', ''); el.preload = 'none';
+    const pt = loader.load(v.poster); pt.colorSpace = THREE.SRGBColorSpace;
+    const vt = new THREE.VideoTexture(el); vt.colorSpace = THREE.SRGBColorSpace;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(.56, .995), new THREE.MeshBasicMaterial({ map: pt, toneMapped: false }));
+    mesh.position.set(AISLE - .045, 1.5, VZ[k]); mesh.rotation.y = -Math.PI / 2; mesh.userData.vid = k; world.add(mesh);
+    el.addEventListener('playing', () => { mesh.material.map = vt; mesh.material.needsUpdate = true; });
+    world.add(at(box(.05, 1.07, .64, mat.portal, .01), AISLE - .02, 1.5, VZ[k]));
+    vids.push({ el, mesh, v });
+  });
+  const hs = new THREE.Mesh(new THREE.PlaneGeometry(2.7, .36), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveIntensity: .4, emissiveMap: signTex([['SMART LOCK · Face ID', 78, '#ffffff', 800, 90], ['Yuz · barmoq izi · PIN · karta · ilova · kalit', 40, '#9fd0f2', 500, 192]]) }));
+  hs.position.set(AISLE - .03, 2.36, VC); hs.rotation.y = -Math.PI / 2; world.add(hs);
+}
+let vTick = 0;
+function stepVideos(dt) {
+  if (!entered || (vTick += dt) < .5) return; vTick = 0;
+  const near = !document.hidden && !$('vmodal').open && cam.position.distanceTo(V3(AISLE, 1.5, VC)) < 9;
+  vids.forEach(o => { if (near && o.el.paused) { o.el.preload = 'auto'; o.el.play().catch(() => {}); } else if (!near && !o.el.paused) o.el.pause(); });
+}
+function openVideo(k) { const p = $('vplayer'); p.src = VIDEOS[k].src; p.poster = VIDEOS[k].poster; $('vtitle').textContent = VIDEOS[k].t; $('vmodal').showModal(); p.play().catch(() => {}); }
+async function goVideo() {
+  if (busy) return; busy = true; if (st.exp) toggleExp(false);
+  const wasLab = st.mode === 'lab'; if (bays[st.cur]) bays[st.cur].door.leaves.forEach(l => l.target = 0);
+  st.mode = 'video'; st.side = 'out'; setFactor(null); showLabels(lab.labels, false); ui.model(); hashSet('video');
+  spot.position.set(.6, HH - .15, VC); spot.target.position.set(AISLE, 1.4, VC); spot.intensity = 10; roomLight.intensity = 0;
+  const via = wasLab ? [V3(0, 1.8, LAB_GLASS + 1.5), V3(0, 1.8, VC - 3)] : null;
+  await flyTo({ p: V3(MOBILE ? -2.5 : -1.3, 1.55, VC), t: V3(AISLE, 1.45, VC), fov: MOBILE ? 62 : 46 }, wasLab ? 4 : 2.6, via);
+  limitOrbit(); busy = false; ui.lower(true);
+}
+
+/* ================= bog'lanish ================= */
+let board = null;
+function buildContactBoard() {
+  const c = document.createElement('canvas'); c.width = 1100; c.height = 650; const g = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = MAXA;
+  const imgs = {}; let left = 3;
+  const draw = () => {
+    g.fillStyle = '#121316'; g.fillRect(0, 0, 1100, 650); g.fillStyle = '#1f8fd6'; g.fillRect(60, 150, 90, 6);
+    if (imgs.logo) g.drawImage(imgs.logo, 60, 40, 120, 95);
+    g.fillStyle = '#fff'; g.font = '800 64px Montserrat,Inter,sans-serif'; g.fillText('Bog‘lanish', 200, 110);
+    g.font = '500 30px Inter,sans-serif'; g.fillStyle = '#9aa0a8'; g.fillText('Showroom manzili', 60, 210);
+    g.fillStyle = '#fff'; g.font = '700 36px Inter,sans-serif'; g.fillText(CONTACT.address, 60, 255);
+    g.fillStyle = '#9aa0a8'; g.font = '500 30px Inter,sans-serif'; g.fillText('Telefon', 60, 320);
+    g.fillStyle = '#fff'; g.font = '700 40px Inter,sans-serif'; CONTACT.phones.forEach((ph, k) => g.fillText(ph, 60, 370 + k * 52));
+    g.fillStyle = '#ffd9a8'; g.font = '600 30px Inter,sans-serif'; g.fillText('Instagram va Telegram: @zirhdoor', 60, 500);
+    g.fillStyle = '#9aa0a8'; g.font = '500 26px Inter,sans-serif'; g.fillText('Kanal: ' + CONTACT.tgChannel.replace('https://', ''), 60, 545);
+    if (imgs.ig) { g.fillStyle = '#fff'; g.fillRect(720, 200, 170, 170); g.drawImage(imgs.ig, 725, 205, 160, 160); }
+    if (imgs.tg) { g.fillStyle = '#fff'; g.fillRect(900, 200, 170, 170); g.drawImage(imgs.tg, 905, 205, 160, 160); }
+    g.fillStyle = '#cfd3d8'; g.font = '600 26px Inter,sans-serif'; g.fillText('Instagram', 745, 405); g.fillText('Telegram', 930, 405);
+    tex.needsUpdate = true;
+  };
+  for (const [k, src] of [['logo', 'tex/logo_w.png'], ['ig', 'tex/qr_ig.png'], ['tg', 'tex/qr_tg.png']]) { const im = new Image(); im.onload = () => { imgs[k] = im; draw(); }; im.src = src; }
+  draw();
+  board = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.3), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveMap: tex, emissiveIntensity: .75, roughness: .6 }));
+  board.position.set(-AISLE + .04, 1.85, 3.15); board.rotation.y = Math.PI / 2; world.add(board);
+  world.add(at(box(.05, 1.38, 2.28, mat.portal, .01), -AISLE + .02, 1.85, 3.15));
+}
+function openContact() {
+  const C = CONTACT, a = (h, t, cls = '') => `<a class="cbtn ${cls}" href="${esc(h)}" target="_blank" rel="noopener">${t}</a>`;
+  $('cbody').innerHTML = `<p class="cl">Showroom manzili</p><p class="cv">${esc(C.address)}</p>
+    <p class="cl">Telefon</p>${C.phones.map(p => `<p class="cv"><a href="tel:${esc(p.replace(/\s/g, ''))}">${esc(p)}</a></p>`).join('')}
+    <div class="cacts">${a(C.tgManager, 'Menejerga yozish (Telegram)', 'pri')}${a(C.instagram, 'Instagram')}${a(C.tgChannel, 'Telegram kanal')}${a('https://yandex.uz/maps/?text=' + encodeURIComponent('Sergeli Index bozori'), 'Xaritada ochish')}</div>
+    <p class="cn">Instagram: ${esc(C.instagram.replace('https://www.', ''))} · Telegram: ${esc(C.tgManager.replace('https://', ''))} · Kanal: ${esc(C.tgChannel.replace('https://', ''))}</p>`;
+  $('cmodal').showModal();
+}
 
 /* ================= sikl ================= */
 function resize() {
@@ -724,26 +857,26 @@ function tick() {
   if (!stepFly(dt) && !fly) ctl.update();
   bays.forEach(b => stepLeaves(b.door, dt)); stepLeaves(lab.door, dt);
   if (layersG) { expT += ((st.exp ? 1 : 0) - expT) * Math.min(1, dt * 2.8); layoutLayers(layersG, expT); const b = bays[st.cur]; if (b) b.door.leaves.forEach(l => l.piv.visible = expT < .05); if (!st.exp && expT < .01) { dispose(layersG); layersG = null; } }
-  stepFX(dt, time);
+  stepFX(dt, time); stepFace(dt); stepVideos(dt);
   if (st.hd) { bloom.enabled = true; composer.render(); } else R.render(scene, cam);
   LR.render(scene, cam); requestAnimationFrame(tick);
 }
 
 /* ================= ishga tushirish ================= */
-buildHall(); M.forEach((m, i) => buildBay(i)); buildSideWalls(); buildLabStatic(); initFX();
+buildHall(); M.forEach((m, i) => buildBay(i)); buildSideWalls(); buildLabStatic(); initFX(); buildZones(); buildVideoWall(); buildContactBoard();
 st.cur = 0; buildLabDoor(); setFactor(null); showLabels(lab.labels, false);
 $('bQ').textContent = st.hd ? 'HD' : 'Tez'; $('bQ').setAttribute('aria-pressed', st.hd);
 ui.model(); resize(); progress(); tick();
 cam.lookAt(ctl.target);
-let entered = false;
 async function enter() {
   if (entered) return; entered = true;
   document.body.classList.add('in'); introT = 0;
-  const h = location.hash.slice(1); const target = h === 'lab' ? 'lab' : Math.max(0, M.findIndex(m => m.id === h));
+  const h = location.hash.slice(1); const target = h === 'lab' || h === 'video' ? h : Math.max(0, M.findIndex(m => m.id === h));
   await new Promise(r => setTimeout(r, RM ? 0 : 1400));
   if (target === 'lab') { st.mode = 'door'; await goLab(); }
+  else if (target === 'video') { st.mode = 'door'; await goVideo(); }
   else { st.cur = target; st.mode = 'door'; moveLights(target); ui.model(); busy = true; await flyTo(poseDoor(target), RM ? .01 : 4.2, [new THREE.Vector3(0, 1.7, 1.5), new THREE.Vector3(0, 1.75, bays[target].base.z + 2.6)]); busy = false; limitOrbit(); ui.lower(true); hashSet(M[target].id); }
 }
 $('enter').onclick = enter;
 setTimeout(() => { $('enter').disabled = false; }, 7000);
-window.__zd = { ff: () => { if (fly) fly.T = 1; }, st, cam, ctl, goDoor, goLab, setFactor, setLeaf, toggleSide, toggleExp, enter, R };
+window.__zd = { faceScan, goVideo, openContact, ff: () => { if (fly) fly.T = 1; }, st, cam, ctl, goDoor, goLab, setFactor, setLeaf, toggleSide, toggleExp, enter, R };
