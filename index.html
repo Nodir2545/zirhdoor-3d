@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0e10">
+<title>ZIRHDOOR 3D showroom</title>
+<meta name="claude:search" content="Cinematic 3D virtual showroom of steel entry doors. Visitors appear inside a dark store hall where doors light up one by one, fly from door to door, open main or small leaves, walk into the room behind, explode a door into its layers and test it against rain, frost, heat, noise, wind and break-in in a lab zone. Works on phones; product configurator with specs and custom sizes.">
+<meta name="description" content="ZIRHDOOR po‘lat kirish eshiklari — 3D virtual showroom: eshiklarni oching, ichki tuzilishini va tashqi omillarga chidamliligini ko‘ring.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0d0e10;--ink:#f1efeb;--mute:#a4a8ae;--glass:rgba(18,19,22,.78);--line:rgba(255,255,255,.12);--acc:#1f8fd6;--warm:#ffd9a8}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:Montserrat,Inter,sans-serif;line-height:1.05;margin:0}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#view{position:fixed;inset:0}
+#view canvas{display:block;touch-action:none}
+.lbl{position:absolute;inset:0;pointer-events:none}
+.tl{background:rgba(14,15,17,.9);color:#fff;border-radius:8px;padding:6px 10px;font-size:13px;line-height:1.3;white-space:nowrap;border-left:3px solid var(--acc);margin-left:8px}
+.tl small{display:block;color:#a9d4f3;font-size:12px}
+.temp{font:800 26px Montserrat,sans-serif;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.7);white-space:nowrap}
+.temp small{display:block;font:500 13px Inter,sans-serif;color:#cfe6fb}
+.temp.in{color:#ffd9a8}.temp.in small{color:#ffe7c9}
+body::before,body::after{content:"";position:fixed;left:0;right:0;height:0;background:#000;z-index:5;transition:height .6s ease;pointer-events:none}
+body::before{top:0}body::after{bottom:0}
+body.cine::before,body.cine::after{height:6vh}
+</style>
+<div id="view" aria-label="3D showroom"></div>
+
+<style>
+#intro{position:fixed;inset:0;z-index:20;background:radial-gradient(ellipse at 50% 60%,#1b1d21 0,#060607 70%);display:grid;place-items:center;text-align:center;padding:24px;transition:opacity 1.2s ease,visibility 1.2s}
+body.in #intro{opacity:0;visibility:hidden}
+#intro img{width:min(46vw,220px);display:block;margin:0 auto 22px}
+#intro h1{font-size:clamp(28px,5vw,48px);font-weight:800}
+#intro p{color:var(--mute);margin:12px auto 26px;max-width:46ch}
+.load{width:min(70vw,320px);height:3px;background:#222;border-radius:3px;margin:0 auto 26px;overflow:hidden}
+#bar{height:100%;width:0;background:var(--warm);transition:width .3s}
+#enter{background:var(--ink);color:#111;border:0;border-radius:999px;padding:14px 30px;font-weight:600;min-height:48px;font-size:17px}
+#enter:disabled{opacity:.4}
+</style>
+<div id="intro">
+  <div>
+    <img src="tex/logo_w.png" alt="ZIRHDOOR">
+    <h1>3D virtual showroom</h1>
+    <p>Do‘kon ichiga kiring: har bir eshikni yaqindan ko‘ring, oching, ichki tuzilishini va tashqi omillarga chidamliligini sinab ko‘ring.</p>
+    <div class="load"><div id="bar"></div></div>
+    <button id="enter" disabled>Showroomga kirish</button>
+  </div>
+</div>
+
+<style>
+.top{position:fixed;top:0;left:0;right:0;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));pointer-events:none}
+.top>*{pointer-events:auto}
+.brand{display:flex;align-items:center;gap:10px}
+.brand img{height:34px}
+.brand span{font:600 14px Montserrat,sans-serif;color:var(--mute)}
+.tbtn{display:flex;gap:8px}
+.pill{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:999px;padding:10px 16px;min-height:44px;font-size:15px;font-weight:500}
+.pill[aria-pressed=true]{background:var(--ink);color:#111}
+#draft{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 52px);left:max(14px,env(safe-area-inset-left));z-index:6;margin:0;font-size:13px;color:#ffd9a8;background:rgba(40,28,12,.75);border-radius:8px;padding:5px 10px;max-width:min(560px,calc(100vw - 28px))}
+</style>
+<div class="top">
+  <div class="brand"><img src="tex/logo_w.png" alt="ZIRHDOOR"><span>3D showroom</span></div>
+  <div class="tbtn"><button class="pill" id="bQ" aria-pressed="true" title="Grafika sifati">HD</button><button class="pill" id="bInfo" aria-pressed="false">Tavsif va o‘lcham</button></div>
+</div>
+<p id="draft">Qoralama: texnik qiymatlar namuna.</p>
+
+<style>
+#lower{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:calc(206px + env(safe-area-inset-bottom));z-index:4;max-width:min(560px,calc(100vw - 36px));opacity:0;transform:translateY(16px);transition:opacity .8s ease,transform .8s ease;pointer-events:none;text-shadow:0 2px 18px rgba(0,0,0,.6)}
+#lower.on{opacity:1;transform:none}
+#lower small{color:var(--warm);font-weight:600;font-size:14px}
+#lower h2{font-size:clamp(30px,4.6vw,52px);font-weight:800;margin:4px 0 6px}
+#lower p{margin:0;color:#d9dce0;font-size:15px}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:0 0 max(10px,env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(8,8,9,.92) 40%,rgba(8,8,9,0))}
+.ctrl{display:flex;gap:8px;overflow-x:auto;padding:14px max(14px,env(safe-area-inset-left)) 10px;scrollbar-width:none}
+.ctrl::-webkit-scrollbar{display:none}
+.ctrl .pill{flex:none;white-space:nowrap}
+.ctrl .nav{width:44px;padding:0;font-size:20px}
+#strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 max(14px,env(safe-area-inset-left)) 4px;scrollbar-width:none}
+#strip::-webkit-scrollbar{display:none}
+.card{flex:0 0 auto;scroll-snap-align:start;display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:14px;padding:6px 14px 6px 6px;min-height:64px;text-align:left}
+.card img{width:40px;height:52px;object-fit:contain;border-radius:6px;background:#e9e4dc}
+.card b{display:block;font:600 14px Montserrat,sans-serif;white-space:nowrap}
+.card small{color:var(--mute);font-size:13px}
+.card[aria-current=true]{border-color:var(--warm);background:rgba(255,217,168,.12)}
+.card .ico{width:40px;height:52px;display:grid;place-items:center;border-radius:6px;background:var(--acc);font:800 12px Montserrat,sans-serif}
+#factors{position:fixed;right:max(14px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 96px);z-index:6;width:min(340px,calc(100vw - 28px));background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:16px;padding:14px}
+#factors h3{font-size:17px;margin-bottom:10px}
+#fchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+#fchips button{border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:999px;padding:8px 12px;min-height:40px;font-size:14px}
+#fchips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc)}
+#fcard b{display:block;font-size:15px;margin-bottom:6px}
+#fcard ul{margin:0 0 8px;padding-left:18px;font-size:14px;color:#dfe2e6}
+#fcard small{color:var(--mute);font-size:13px;display:block}
+@media(max-width:760px){
+  #lower{bottom:calc(196px + env(safe-area-inset-bottom))}#lower p{font-size:14px}
+  #factors{top:auto;bottom:calc(150px + env(safe-area-inset-bottom));padding:10px}
+  body.inlab #lower{display:none}
+  #fcard ul{display:none}#fcard b{margin:0}
+  .brand span{display:none}
+  #bInfo{padding:10px 12px}
+}
+</style>
+<div id="lower" aria-live="polite"></div>
+<section id="factors" hidden aria-label="Tashqi omillar">
+  <h3>Tashqi omillar</h3>
+  <div id="fchips"></div>
+  <div id="fcard"></div>
+</section>
+<nav class="dock" aria-label="Boshqaruv">
+  <div class="ctrl" role="toolbar">
+    <button class="pill nav" id="prev" aria-label="Oldingi eshik">‹</button>
+    <button class="pill nav" id="next" aria-label="Keyingi eshik">›</button>
+    <button class="pill" id="bMain" aria-pressed="false">Ochish</button>
+    <button class="pill" id="bNarrow" aria-pressed="false" hidden>Kichik tavaqani ochish</button>
+    <button class="pill" id="bBoth" aria-pressed="false" hidden>Ikkalasini ochish</button>
+    <button class="pill" id="bSide">Ichki tomon</button>
+    <button class="pill" id="bExp" aria-pressed="false">Ichki tuzilishi</button>
+    <button class="pill" id="bLab">Tashqi omillar</button>
+    <button class="pill" id="bTour" aria-pressed="false">Kino rejim</button>
+  </div>
+  <div id="strip"></div>
+</nav>
+
+<style>
+#drawer{position:fixed;z-index:8;top:0;right:0;bottom:0;width:min(420px,100vw);background:#141518;border-left:1px solid var(--line);transform:translateX(100%);transition:transform .45s ease;overflow-y:auto;padding:max(18px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
+body.drawer #drawer{transform:none}
+#drawer h2{font-size:30px;font-weight:800}
+.tier{display:inline-block;background:rgba(31,143,214,.2);border-radius:999px;padding:3px 12px;font-size:13px;font-weight:600;margin-top:8px}
+.box{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:14px;padding:14px}
+.box h3{font-size:16px;margin-bottom:10px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1px solid var(--line);background:transparent;border-radius:10px;padding:9px 12px;min-height:44px;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--ink);color:#111}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+label{font-size:13px;color:var(--mute);display:block}
+input[type=number]{width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#0d0e10;min-height:44px}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+.flag{margin-top:8px;font-size:14px;border-radius:10px;padding:8px 10px;background:rgba(31,143,214,.15)}
+.flag.ns{background:rgba(255,180,90,.16)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:7px 0;border-top:1px solid var(--line);vertical-align:top}
+td:first-child{color:var(--mute);width:42%;padding-right:10px}
+#prof{width:100%;height:auto;display:block;color:var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:0;border-radius:12px;padding:12px 16px;min-height:44px;font-weight:600;background:var(--ink);color:#111}
+.btn.alt{background:transparent;border:1px solid var(--line);color:var(--ink)}
+#toast{font-size:14px;color:var(--mute);min-height:20px}
+.dh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+#closeDrawer{background:transparent;border:1px solid var(--line);border-radius:999px;width:44px;height:44px;font-size:20px;flex:none}
+@media(max-width:760px){#drawer{top:auto;left:0;width:100%;height:82vh;border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;transform:translateY(100%)}}
+</style>
+<aside id="drawer" aria-label="Model tavsifi">
+  <div class="dh"><div><h2 id="pName">—</h2><span class="tier" id="pTier">—</span></div><button id="closeDrawer" aria-label="Yopish">×</button></div>
+  <p id="pDesc" style="margin:0;color:var(--mute)"></p>
+  <div class="box">
+    <h3>O‘lcham (quti bo‘yicha)</h3>
+    <div class="seg" id="presets"></div>
+    <div class="row">
+      <div><label for="inW">Kenglik, mm</label><input type="number" id="inW"></div>
+      <div><label for="inH">Balandlik, mm</label><input type="number" id="inH"></div>
+    </div>
+    <input type="range" id="rgW" aria-label="Kenglik"><input type="range" id="rgH" aria-label="Balandlik">
+    <div class="flag" id="sizeFlag"></div>
+    <h3 style="margin-top:14px">Ochilish tomoni (petlya)</h3>
+    <div class="seg"><button id="hL" aria-pressed="true">Chap</button><button id="hR" aria-pressed="false">O‘ng</button></div>
+  </div>
+  <div class="box"><h3>Texnik tavsif</h3><table id="spec"></table></div>
+  <div class="box"><h3>Kesim: quti va tavaqa cheti</h3><svg id="prof" viewBox="0 0 365 250" role="img" aria-label="Eshik cheti kesimi"></svg></div>
+  <div class="acts"><button class="btn" id="bCopy">Tavsifni nusxalash</button><button class="btn alt" id="bLink">Havolani nusxalash</button></div>
+  <div id="toast" role="status"></div>
+</aside>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
