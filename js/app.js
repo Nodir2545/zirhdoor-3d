@@ -18,6 +18,7 @@ const kind = m => m.double ? 'double' : 'single';
 const isStd = (m, w, h) => SIZES[kind(m)].std.some(([a, b]) => a === w && b === h);
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const MOBILE = matchMedia('(pointer:coarse)').matches || innerWidth < 760;
 const RM = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
@@ -29,6 +30,7 @@ const st = {
   sizes: M.map(m => SIZES[kind(m)].std[SIZES[kind(m)].def].slice()), mirror: M.map(() => false)
 };
 if (!DRAFT) $('draft').remove();
+if (MOBILE) document.body.classList.add('touch');
 
 /* ================= renderer / sahna ================= */
 const host = $('view');
@@ -293,10 +295,10 @@ function signTex(lines, w = 1024, h = 256, bg = '#111214') {
     lines.forEach(([txt, size, color, weight, y]) => { g.fillStyle = color; g.font = `${weight || 700} ${size}px Montserrat, Inter, sans-serif`; g.textBaseline = 'middle'; g.fillText(txt, 40, y); });
   }, null);
 }
-const ledMats = [];
+const ledMats = [], FLOORS = {};
 function buildHall() {
   const L = Z0 - Z1, zc = (Z0 + Z1) / 2;
-  const fl = new THREE.Mesh(new THREE.PlaneGeometry(2 * AISLE, L), mat.floor); fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0, zc); fl.receiveShadow = true; world.add(fl);
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(2 * AISLE, L), mat.floor); fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0, zc); fl.receiveShadow = true; world.add(fl); FLOORS.hall = fl;
   const ce = new THREE.Mesh(new THREE.PlaneGeometry(2 * AISLE + .6, L), mat.ceil); ce.rotation.x = Math.PI / 2; ce.position.set(0, HH, zc); world.add(ce);
   // yog'och reykalar
   const n = Math.floor((Z0 - LAB_GLASS) / .16), sg = new THREE.BoxGeometry(2 * AISLE - .4, .09, .05), im = new THREE.InstancedMesh(sg, mat.slat, n), mm = new THREE.Matrix4();
@@ -373,7 +375,7 @@ function buildBay(i) {
   const RW = Math.max(2.6, W + .8), RD = 3.2, RH = 2.8, zb = -WT;
   const tint = ['#efe2cf', '#e8e4dc', '#e9dccb', '#e4e7e2', '#efe6da'][i % 5];
   const wm = new THREE.MeshLambertMaterial({ color: tint, emissive: '#5a4128', emissiveIntensity: .3 });
-  const rf = new THREE.Mesh(new THREE.PlaneGeometry(RW, RD), mat.roomFloor); rf.rotation.x = -Math.PI / 2; rf.position.set(0, .001, zb - RD / 2); rf.receiveShadow = true; g.add(rf);
+  const rf = new THREE.Mesh(new THREE.PlaneGeometry(RW, RD), mat.roomFloor); rf.rotation.x = -Math.PI / 2; rf.position.set(0, .001, zb - RD / 2); rf.receiveShadow = true; g.add(rf); b.floor = rf;
   const rc = new THREE.Mesh(new THREE.PlaneGeometry(RW, RD), mat.roomCeil); rc.rotation.x = Math.PI / 2; rc.position.set(0, RH, zb - RD / 2); g.add(rc);
   const bw = new THREE.Mesh(new THREE.PlaneGeometry(RW, RH), wm); bw.position.set(0, RH / 2, zb - RD); g.add(bw);
   for (const s of [-1, 1]) { const sw = new THREE.Mesh(new THREE.PlaneGeometry(RD, RH), wm); sw.rotation.y = -s * Math.PI / 2; sw.position.set(s * RW / 2, RH / 2, zb - RD / 2); g.add(sw); }
@@ -404,8 +406,8 @@ function buildLabStatic() {
   const s = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .6), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveIntensity: .4, emissiveMap: signTex([['ZIRH LAB', 110, '#ffffff', 800, 90], ['Tashqi omillar sinov zonasi', 52, '#9fd0f2', 500, 196]]) }));
   s.position.set(0, 3.05, LAB_GLASS + .06); g.add(s);
   // tashqi zona: ko'cha qoplamasi; ichki: uy
-  const st1 = new THREE.Mesh(new THREE.PlaneGeometry(2 * AISLE, LAB_GLASS - LAB_DOOR), mat.asphalt); st1.rotation.x = -Math.PI / 2; st1.position.set(0, .003, (LAB_GLASS + LAB_DOOR) / 2); st1.receiveShadow = true; g.add(st1);
-  const hm = new THREE.Mesh(new THREE.PlaneGeometry(2 * AISLE, LAB_DOOR - Z1), mat.roomFloor); hm.rotation.x = -Math.PI / 2; hm.position.set(0, .003, (LAB_DOOR + Z1) / 2); g.add(hm);
+  const st1 = new THREE.Mesh(new THREE.PlaneGeometry(2 * AISLE, LAB_GLASS - LAB_DOOR), mat.asphalt); st1.rotation.x = -Math.PI / 2; st1.position.set(0, .003, (LAB_GLASS + LAB_DOOR) / 2); st1.receiveShadow = true; g.add(st1); FLOORS.labA = st1;
+  const hm = new THREE.Mesh(new THREE.PlaneGeometry(2 * AISLE, LAB_DOOR - Z1), mat.roomFloor); hm.rotation.x = -Math.PI / 2; hm.position.set(0, .003, (LAB_DOOR + Z1) / 2); g.add(hm); FLOORS.labB = hm;
   g.add(at(box(2.2, .4, .9, mat.fabric, .08), -1.4, .2, LAB_DOOR - 3.6), at(box(2.2, .5, .2, mat.fabric, .06), -1.4, .55, LAB_DOOR - 4.0), at(box(1.6, .01, 2.2, mat.rug), -.6, .008, LAB_DOOR - 2.6));
   const fl = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 1.5, 8), mat.dark); fl.position.set(1.6, .75, LAB_DOOR - 3.8); g.add(fl);
   const sh = new THREE.Mesh(new THREE.CylinderGeometry(.16, .22, .28, 24, 1, true), led('#ffd29a', .9)); sh.position.set(1.6, 1.6, LAB_DOOR - 3.8); g.add(sh);
@@ -521,9 +523,9 @@ function stepFly(dt) {
   if (!fly) return; fly.T += dt / fly.dur; const k = ease(Math.min(1, fly.T));
   cam.position.copy(fly.curve.getPoint(k)); ctl.target.lerpVectors(fly.t0, fly.t1, k); cam.fov = fly.f0 + (fly.f1 - fly.f0) * k; cam.updateProjectionMatrix();
   cam.lookAt(ctl.target);
-  if (fly.T >= 1) { const r = fly.res; fly = null; ctl.enabled = true; document.body.classList.remove('cine'); r(); return true; }
+  if (fly.T >= 1) { const r = fly.res; fly = null; fpSync(); document.body.classList.remove('cine'); r(); return true; }
 }
-function limitOrbit() {
+function limitOrbit() { return;
   if (st.mode === 'door' && st.side === 'out') { const n = bays[st.cur].base.n; const az = Math.atan2(n.x, n.z); ctl.minAzimuthAngle = az - .9; ctl.maxAzimuthAngle = az + .9; ctl.maxDistance = 5.4; }
   else { ctl.minAzimuthAngle = -Infinity; ctl.maxAzimuthAngle = Infinity; ctl.maxDistance = st.mode === 'lab' ? 7 : st.mode === 'video' ? 6 : 3.2; }
 }
@@ -670,6 +672,7 @@ const ui = {
     else if (st.mode === 'video') el.innerHTML = `<small>Smart lock zonasi</small><h2>Kalitsiz eshik</h2><p>${esc(SMART.slice(0, 5).join(' · '))}. Ekranga bosing — video katta ochiladi.</p>`;
     else el.innerHTML = `<small>${esc(t.label)} · ${m.double ? '1,5 tavaqa' : '1 tavaqa'} · ${esc(HANDLES[m.handle].long)}</small><h2>${esc(m.name)}</h2><p>po‘lat ${t.steelOut}/${t.steelIn} mm · tavaqa ${t.leafThk} mm · ${t.contours} kontur rezina · ${t.bolts} rigel</p>`;
     el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    clearTimeout(ui.lt); if (MOBILE) ui.lt = setTimeout(() => el.classList.remove('on'), 4500);
   },
   factors() {
     const t = T(M[st.cur]);
@@ -733,25 +736,115 @@ $('hL').onclick = () => setHinge('L'); $('hR').onclick = () => setHinge('R');
 async function copy(txt, msg) { try { await navigator.clipboard.writeText(txt); $('toast').textContent = msg; } catch (e) { $('toast').textContent = 'Nusxalab bo‘lmadi — matnni qo‘lda belgilang.'; } }
 $('bCopy').onclick = () => copy([`ZIRHDOOR — ${M[st.cur].name}`, ...specRows(st.cur).map(([a, b]) => `${a}: ${b}`)].join('\n'), 'Tavsif nusxalandi.');
 $('bLink').onclick = () => copy(location.href.split('#')[0] + '#' + M[st.cur].id, 'Havola nusxalandi.');
-addEventListener('keydown', e => { if (e.target.closest('input')) return; if (e.key === 'ArrowRight') $('next').click(); if (e.key === 'ArrowLeft') $('prev').click(); });
 addEventListener('hashchange', () => { if (hashLock) { hashLock = false; return; } const h = location.hash.slice(1); if (h === 'lab') goLab(); else if (h === 'video') goVideo(); else { const i = M.findIndex(m => m.id === h); if (i >= 0) goDoor(i); } });
 addEventListener('claude:export', e => e.detail.setRows('#strip', M.map((m, i) => ({ Model: m.name, Daraja: T(m).label, 'Po‘lat, mm': `${T(m).steelOut}/${T(m).steelIn}`, Kontur: T(m).contours, 'Tavaqa, mm': T(m).leafThk, 'O‘lcham': st.sizes[i].join('×'), Tashqi: m.out.t, Ichki: m.inn.t }))));
 
-/* eshikka bosish */
+/* ================= erkin yurish (birinchi shaxs) ================= */
+const fp = { yaw: 0, pitch: 0, keys: {}, vel: V3(0, 0, 0), joy: { x: 0, y: 0 }, walkTo: null, push: 0, ptrs: new Map(), pinch: 0, look: null, moved: 0 };
+function fpSync() { const d = ctl.target.clone().sub(cam.position).normalize(); fp.yaw = Math.atan2(-d.x, -d.z); fp.pitch = Math.asin(clamp(d.y, -1, 1)); fp.vel.set(0, 0, 0); }
+function toLocal(b, p) { return p.clone().sub(V3(b.x, 0, b.z)).applyAxisAngle(V3(0, 1, 0), -b.rot); }
+function inRoom(i, p, pad = .3) {
+  const b = bays[i], r = b.room, v = toLocal(b.base, p), W = st.sizes[i][0] / 1000;
+  if (v.x > -r.RW / 2 + pad && v.x < r.RW / 2 - pad && v.z < r.zb - pad && v.z > r.zb - r.RD + pad) return 'room';
+  const open = b.door.leaves.some(l => !l.narrow && l.t > .75);
+  if (open && Math.abs(v.x) < W / 2 - .18 && v.z <= .9 && v.z >= r.zb - .4) return 'door';
+  return null;
+}
+function allowed(p) {
+  const inHall = p.x > -AISLE + .35 && p.x < AISLE - .35 && p.z < Z0 - .6 && p.z > Z1 + .5;
+  if (inHall) { const half = lab.wallG ? (Math.max(3.2, st.sizes[st.cur][0] / 1000 + 1.4)) / 2 + .15 : 0; if (Math.abs(p.x) < half && Math.abs(p.z - LAB_DOOR) < .4) return false; return true; }
+  for (const i of nearBays(p)) if (inRoom(i, p)) return true;
+  return false;
+}
+function nearBays(p) { return bays.filter(b => Math.abs(b.base.z - p.z) < 3).map(b => b.i); }
+function stepFP(dt) {
+  if (busy && !face) { cam.lookAt(ctl.target); return; }
+  const k = fp.keys, speed = (k.shift ? 4 : 2.2);
+  let mz = (k.w || k.arrowup ? 1 : 0) - (k.s || k.arrowdown ? 1 : 0) - fp.joy.y, mx = (k.d ? 1 : 0) - (k.a ? 1 : 0) + fp.joy.x;
+  fp.yaw += ((k.arrowleft || k.q ? 1 : 0) - (k.arrowright || k.e ? 1 : 0)) * 1.7 * dt;
+  const fwd = V3(-Math.sin(fp.yaw), 0, -Math.cos(fp.yaw)), right = V3(Math.cos(fp.yaw), 0, -Math.sin(fp.yaw));
+  const want = fwd.clone().multiplyScalar(mz).add(right.clone().multiplyScalar(mx)); if (want.lengthSq() > 1) want.normalize(); want.multiplyScalar(speed);
+  if (fp.walkTo) { const d = fp.walkTo.clone().sub(cam.position); d.y = 0; const L = d.length(); if (L < .08 || want.lengthSq() > .01) fp.walkTo = null; else want.copy(d.normalize().multiplyScalar(Math.min(2.6, L * 2.2))); }
+  if (Math.abs(fp.push) > .001) { want.add(fwd.clone().multiplyScalar(fp.push * 7)); fp.push *= Math.pow(.02, dt); }
+  fp.vel.lerp(want, Math.min(1, dt * 8));
+  const p = cam.position;
+  if (fp.vel.lengthSq() > 1e-5) {
+    const step = fp.vel.clone().multiplyScalar(dt), n = p.clone().add(step);
+    if (allowed(n)) p.copy(n); else { const nx = p.clone(); nx.x += step.x; const nz = p.clone(); nz.z += step.z; if (allowed(nx)) p.copy(nx); else if (allowed(nz)) p.copy(nz); else fp.vel.set(0, 0, 0); }
+    p.y += (1.6 - p.y) * Math.min(1, dt * 2); fp.moved += fp.vel.length() * dt;
+    if (fp.moved > .3) { fp.moved = 0; if (st.tour) tour(false); $('lower').classList.remove('on'); }
+  }
+  fp.pitch = clamp(fp.pitch, -1.15, 1.1);
+  const dir = V3(-Math.sin(fp.yaw) * Math.cos(fp.pitch), Math.sin(fp.pitch), -Math.cos(fp.yaw) * Math.cos(fp.pitch));
+  ctl.target.copy(p).addScaledVector(dir, 2.5); cam.lookAt(ctl.target);
+  if (cam.fov !== 50 && !fly) { cam.fov += (50 - cam.fov) * Math.min(1, dt * 1.5); cam.updateProjectionMatrix(); }
+  zoneT += dt; if (zoneT > .35) { zoneT = 0; zoneUpdate(); }
+}
+/* yurganda qaysi eshik oldida turganini aniqlash */
+let zoneT = 0;
+function zoneUpdate() {
+  if (busy || fly || !entered) return; const p = cam.position;
+  if (p.z < LAB_GLASS - .3 && st.mode !== 'lab') { if (st.exp) toggleExp(false); st.mode = 'lab'; st.side = p.z < LAB_DOOR ? 'in' : 'out'; buildLabDoor(); setHD(lab.door, true); hdOnly([lab.door]); setFactor(st.factor); showLabels(lab.labels, true); spot.intensity = 0; roomLight.intensity = 0; ui.model(); hashSet('lab'); return; }
+  if (st.mode === 'lab') { if (p.z > LAB_GLASS + .3) { st.mode = 'door'; setFactor(null); showLabels(lab.labels, false); ui.model(); } else { const s2 = p.z < LAB_DOOR ? 'in' : 'out'; if (s2 !== st.side) { st.side = s2; ui.model(); } return; } }
+  if (p.x > 1.2 && p.z > 1.2 && p.z < 4.6) { if (st.mode !== 'video') { st.mode = 'video'; ui.model(); hashSet('video'); } return; }
+  if (st.mode === 'video') { st.mode = 'door'; ui.model(); }
+  let best = -1, bd = 9;
+  bays.forEach(b => { const c = V3(b.base.x, 1, b.base.z), v = c.clone().sub(p); v.y = 0; const d = v.length(); const f = V3(-Math.sin(fp.yaw), 0, -Math.cos(fp.yaw)); const facing = v.normalize().dot(f); const r = inRoom(b.i, p); if (r) { best = b.i; bd = 0; } else if (d < 3.6 && facing > .35 && d < bd) { bd = d; best = b.i; } });
+  const side = best >= 0 && inRoom(best, p) ? 'in' : 'out';
+  if (best >= 0 && best !== st.cur) { const prev = st.cur; st.cur = best; if (st.exp) toggleExp(false); moveLights(best); setHD(bays[best].door, true); hdOnly([bays[best].door, bays[prev] && bays[prev].door]); st.side = side; ui.model(); ui.lower(true); hashSet(M[best].id); if (MOBILE) setTimeout(() => $('lower').classList.remove('on'), 3500); }
+  else if (best >= 0 && side !== st.side) { st.side = side; ui.model(); }
+}
+/* boshqaruv: sichqoncha / barmoq / klaviatura / g'ildirak / joystik */
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
-R.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
-R.domElement.addEventListener('pointerup', e => {
+const cvs = R.domElement;
+cvs.addEventListener('pointerdown', e => { cvs.setPointerCapture(e.pointerId); fp.ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (fp.ptrs.size === 1) { down = [e.clientX, e.clientY]; fp.look = [e.clientX, e.clientY]; } else { down = null; fp.look = null; const [a, b] = [...fp.ptrs.values()]; fp.pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+cvs.addEventListener('pointermove', e => {
+  if (!fp.ptrs.has(e.pointerId)) return; fp.ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (fp.ptrs.size === 2) { const [a, b] = [...fp.ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); fp.push += (d - fp.pinch) * .0025; fp.pinch = d; return; }
+  if (fp.look && !fly && !(busy && !face)) { const sp = e.pointerType === 'touch' ? .006 : .0042; fp.yaw += (e.clientX - fp.look[0]) * sp; fp.pitch += (e.clientY - fp.look[1]) * sp * .8; fp.look = [e.clientX, e.clientY]; if (st.tour) tour(false); }
+});
+const ptrEnd = e => { fp.ptrs.delete(e.pointerId); if (fp.ptrs.size < 2) fp.pinch = 0; if (!fp.ptrs.size) fp.look = null; };
+cvs.addEventListener('pointercancel', ptrEnd);
+cvs.addEventListener('pointerup', e => {
+  ptrEnd(e);
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8 || busy || fly) return; down = null;
-  const r = R.domElement.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, cam);
-  const sp = ray.intersectObjects([...vids.map(o => o.mesh), board].filter(Boolean), false)[0];
-  if (sp && sp.distance < 9) { if (sp.object === board) openContact(); else openVideo(sp.object.userData.vid); return; }
-  if (st.mode === 'video') return;
-  const list = st.mode === 'lab' ? lab.door.pick : bays.flatMap(b => b.door.pick);
-  const hit = ray.intersectObjects(list, false)[0]; if (!hit) return;
-  const L = hit.object.userData.leafRef; tour(false);
-  if (st.mode === 'door') { const bi = bays.findIndex(b => b.door.pick.includes(hit.object)); if (bi !== st.cur) { goDoor(bi); return; } }
+  const r = cvs.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, cam);
+  const doors = st.mode === 'lab' && lab.door ? lab.door.pick : bays.flatMap(b => b.door.pick);
+  const floors = [FLOORS.hall, FLOORS.labA, FLOORS.labB, ...bays.map(b => b.floor)].filter(Boolean);
+  const hit = ray.intersectObjects([...vids.map(o => o.mesh), board, ...doors, ...floors].filter(Boolean), false)[0]; if (!hit) return;
+  const o = hit.object; tour(false);
+  if (o === board) { if (hit.distance < 7) openContact(); else walkTo(hit.point, true); return; }
+  if (o.userData.vid !== undefined) { if (hit.distance < 7) openVideo(o.userData.vid); else walkTo(hit.point, true); return; }
+  if (floors.includes(o)) { walkTo(hit.point); return; }
+  const L = o.userData.leafRef; if (!L) return;
+  if (st.mode === 'door') { const bi = bays.findIndex(b => b.door.pick.includes(o)); if (bi !== st.cur || hit.distance > 4.5) { goDoor(bi); return; } }
   L.target = L.target ? 0 : 1; if (!L.narrow && !L.target) activeDoor().leaves.forEach(x => { if (x.narrow) x.target = 0; }); ui.leafBtns();
 });
+const marker = new THREE.Mesh(new THREE.RingGeometry(.16, .2, 40), new THREE.MeshBasicMaterial({ color: '#ffd9a8', transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+marker.rotation.x = -Math.PI / 2; scene.add(marker);
+function walkTo(pt, stopShort) {
+  const t = V3(pt.x, cam.position.y, pt.z); if (stopShort) { const d = t.clone().sub(cam.position); d.y = 0; t.sub(d.normalize().multiplyScalar(2.2)); }
+  for (let k = 0; k < 20 && !allowed(t); k++) t.lerp(cam.position, .15);
+  if (!allowed(t)) return; fp.walkTo = t; marker.position.set(pt.x, .012, pt.z); marker.material.opacity = .9;
+}
+cvs.addEventListener('wheel', e => { e.preventDefault(); if (fly || (busy && !face)) return; fp.push += -e.deltaY * .0012; if (st.tour) tour(false); }, { passive: false });
+addEventListener('keydown', e => { if ((e.target.closest && e.target.closest('input,textarea')) || e.metaKey || e.ctrlKey) return; const k = e.key.toLowerCase(); if (['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) { fp.keys[k] = true; if (k.startsWith('arrow')) e.preventDefault(); if (st.tour) tour(false); } });
+addEventListener('keyup', e => { fp.keys[e.key.toLowerCase()] = false; });
+addEventListener('blur', () => { fp.keys = {}; });
+/* joystik (telefon) */
+{
+  const j = $('joy'), kn = $('knob'); let id = null, c = [0, 0];
+  const mv = e => { const dx = e.clientX - c[0], dy = e.clientY - c[1], L = Math.min(46, Math.hypot(dx, dy)), a = Math.atan2(dy, dx); const x = Math.cos(a) * L, y = Math.sin(a) * L; kn.style.transform = `translate(${x}px,${y}px)`; fp.joy.x = x / 46; fp.joy.y = y / 46; };
+  j.addEventListener('pointerdown', e => { id = e.pointerId; j.setPointerCapture(id); const r = j.getBoundingClientRect(); c = [r.left + r.width / 2, r.top + r.height / 2]; mv(e); if (st.tour) tour(false); });
+  j.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); });
+  const up = e => { if (e.pointerId !== id) return; id = null; fp.joy.x = fp.joy.y = 0; kn.style.transform = ''; };
+  j.addEventListener('pointerup', up); j.addEventListener('pointercancel', up);
+}
+/* pastdagi katalog: sichqoncha g'ildiragi bilan gorizontal suriladi */
+for (const id of ['strip', 'filt']) { const el = $(id); el.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); el.scrollBy({ left: e.deltaY * 1.2, behavior: 'auto' }); } }, { passive: false }); }
+{ const el = document.querySelector('.ctrl'); el.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); el.scrollBy({ left: e.deltaY }); } }, { passive: false }); }
+$('sl').onclick = () => $('strip').scrollBy({ left: -$('strip').clientWidth * .8, behavior: 'smooth' });
+$('sr').onclick = () => $('strip').scrollBy({ left: $('strip').clientWidth * .8, behavior: 'smooth' });
 
 /* ================= zona bannerlari ================= */
 function buildZones() {
@@ -768,7 +861,6 @@ function buildZones() {
 
 /* ================= Face ID namoyishi ================= */
 let face = null;
-const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 async function faceScan() {
   if (busy || face || st.mode !== 'door') return; const m = M[st.cur]; if (m.handle !== 'smart') return;
   const d = bays[st.cur].door, l = d.leaves.find(x => !x.narrow);
@@ -806,7 +898,7 @@ function buildVideoWall() {
     const pt = loader.load(v.poster); pt.colorSpace = THREE.SRGBColorSpace;
     const vt = new THREE.VideoTexture(el); vt.colorSpace = THREE.SRGBColorSpace;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(.56, .995), new THREE.MeshBasicMaterial({ map: pt, toneMapped: false }));
-    mesh.position.set(AISLE - .045, 1.5, VZ[k]); mesh.rotation.y = -Math.PI / 2; mesh.userData.vid = k; world.add(mesh);
+    mesh.position.set(AISLE - .06, 1.5, VZ[k]); mesh.rotation.y = -Math.PI / 2; mesh.userData.vid = k; world.add(mesh);
     el.addEventListener('playing', () => { mesh.material.map = vt; mesh.material.needsUpdate = true; });
     world.add(at(box(.05, 1.07, .64, mat.portal, .01), AISLE - .02, 1.5, VZ[k]));
     vids.push({ el, mesh, v });
@@ -855,7 +947,7 @@ function buildContactBoard() {
   for (const [k, src] of [['logo', 'tex/logo_w.png'], ['ig', 'tex/qr_ig.png'], ['tg', 'tex/qr_tg.png']]) { const im = new Image(); im.onload = () => { imgs[k] = im; draw(); }; im.src = src; }
   draw();
   board = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.3), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff', emissiveMap: tex, emissiveIntensity: .75, roughness: .6 }));
-  board.position.set(-AISLE + .04, 1.85, 3.15); board.rotation.y = Math.PI / 2; world.add(board);
+  board.position.set(-AISLE + .065, 1.85, 3.15); board.rotation.y = Math.PI / 2; world.add(board);
   world.add(at(box(.05, 1.38, 2.28, mat.portal, .01), -AISLE + .02, 1.85, 3.15));
 }
 function openContact() {
@@ -888,10 +980,10 @@ function tick() {
   }
   const md = MOOD[st.factor] || MOOD.null; if (introT < 0) labLight.intensity += ((st.mode === 'lab' ? md.li : .6) - labLight.intensity) * Math.min(1, dt * 2);
   homeLight.intensity = st.mode === 'lab' ? 3 : .8;
-  if (!stepFly(dt) && !fly) ctl.update();
+  if (!stepFly(dt) && !fly) stepFP(dt);
   bays.forEach(b => stepLeaves(b.door, dt)); stepLeaves(lab.door, dt);
   if (layersG) { expT += ((st.exp ? 1 : 0) - expT) * Math.min(1, dt * 2.8); layoutLayers(layersG, expT); const b = bays[st.cur]; if (b) b.door.leaves.forEach(l => l.piv.visible = expT < .05); if (!st.exp && expT < .01) { dispose(layersG); layersG = null; } }
-  stepFX(dt, time); stepFace(dt); stepVideos(dt);
+  stepFX(dt, time); stepFace(dt); stepVideos(dt); if (marker.material.opacity > 0) marker.material.opacity = fp.walkTo ? .9 : Math.max(0, marker.material.opacity - dt * 2);
   if (st.hd) { bloom.enabled = true; composer.render(); } else R.render(scene, cam);
   LR.render(scene, cam); requestAnimationFrame(tick);
 }
@@ -910,7 +1002,9 @@ async function enter() {
   if (target === 'lab') { st.mode = 'door'; await goLab(); }
   else if (target === 'video') { st.mode = 'door'; await goVideo(); }
   else { st.cur = target; st.mode = 'door'; moveLights(target); setHD(bays[target].door, true); ui.model(); busy = true; const lw = $('lower'); lw.innerHTML = '<small>ZIRHDOOR showroom</small><h2>Xush kelibsiz!</h2><p>Eshiklarni ochib ko‘ring, ichiga kiring va sinab ko‘ring</p>'; lw.classList.add('on'); setTimeout(() => lw.classList.remove('on'), 3200); await flyTo(poseDoor(target), RM ? .01 : 4.2, [new THREE.Vector3(0, 1.7, 1.5), new THREE.Vector3(0, 1.75, bays[target].base.z + 2.6)]); busy = false; limitOrbit(); ui.lower(true); hashSet(M[target].id); }
+  showHint();
 }
+function showHint() { const h = $('hint'); h.textContent = MOBILE ? 'Chapdagi joystik bilan yuring · ekranni suring — atrofga qarang · polga bosing — o‘sha joyga borasiz' : 'W A S D yoki strelkalar — yurish · sichqonchani bosib suring — atrofga qarash · g‘ildirak — oldinga/orqaga · polga bosing — o‘sha joyga borasiz'; h.classList.add('on'); setTimeout(() => h.classList.remove('on'), 9000); }
 $('enter').onclick = enter;
 setTimeout(() => { $('enter').disabled = false; }, 7000);
-window.__zd = { faceScan, goVideo, openContact, ff: () => { if (fly) fly.T = 1; }, st, cam, ctl, goDoor, goLab, setFactor, setLeaf, toggleSide, toggleExp, enter, R };
+window.__zd = { fp, fpSync, walkTo, bays, V3, faceScan, goVideo, openContact, ff: () => { if (fly) fly.T = 1; }, st, cam, ctl, goDoor, goLab, setFactor, setLeaf, toggleSide, toggleExp, enter, R };
