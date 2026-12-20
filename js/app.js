@@ -26,7 +26,7 @@ const AISLE = 3, WT = 0.25, HH = 3.6, F = 0.07, BOT = 0.02, GAP = 0.004, MAINFRA
 const Z0 = 5, Z1 = -48, LAB_GLASS = -38, LAB_DOOR = -43;
 
 const st = {
-  cur: 0, mode: 'intro', filter: 'all', side: 'out', exp: false, factor: null, tour: false, hd: !MOBILE,
+  cur: 0, mode: 'intro', filter: 'all', lsel: 0, side: 'out', exp: false, factor: null, tour: false, hd: !MOBILE,
   sizes: M.map(m => SIZES[kind(m)].std[SIZES[kind(m)].def].slice()), mirror: M.map(() => false)
 };
 if (!DRAFT) $('draft').remove();
@@ -259,48 +259,78 @@ function buildLayers(m, w, h) {
   const fN = (m.double ? p + '_f_main' : p + '_f'), bN = (m.double ? p + '_b_main' : p + '_b');
   const G = new THREE.Group(), layers = [];
   const face = (d, a, b) => { const o = new THREE.Mesh(new THREE.BoxGeometry(lw, lh, d), [mat.mdf, mat.mdf, mat.mdf, mat.mdf, a, b]); o.castShadow = true; return o; };
-  const add = (name, sub, obj) => {
+  const meta = [];
+  const add = (name, sub, obj, mm, key, color) => {
     const i = layers.length;
-    const lb = label(`<b class="num">${i + 1}</b>${esc(name)}<small>${esc(sub)}</small>`, 'tl info', 0); G.add(lb);
-    const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V3(0, 0, 0), V3(1, 0, 0)]), new THREE.LineDashedMaterial({ color: '#9fd0f2', dashSize: .04, gapSize: .03, depthTest: false, transparent: true }));
-    ln.renderOrder = 5; ln.frustumCulled = false; G.add(ln);
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(.016, 14, 10), new THREE.MeshBasicMaterial({ color: '#9fd0f2', depthTest: false, toneMapped: false })); dot.renderOrder = 6; G.add(dot);
-    obj.userData.info = { lb, ln, dot, i };
-    layers.push(obj); G.add(obj); };
+    const bd = label(`${i + 1}`, 'lnum', .5); bd.position.set(lw / 2 - .1, lh / 2 - .12, .03); obj.add(bd);
+    const ol = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(lw + .03, lh + .03)), new THREE.LineBasicMaterial({ color: '#ffd9a8', transparent: true, opacity: 0, depthTest: false, toneMapped: false }));
+    ol.position.z = .02; ol.renderOrder = 4; obj.add(ol);
+    obj.userData.info = { bd, ol, i, pop: 0 };
+    meta.push({ name, sub, mm, key, color }); layers.push(obj); G.add(obj); };
   const thk = mm => Math.max(mm / 1000, .004);
-  if (m.out.k === 'mdf') { add('Tashqi panel', `MDF ${m.out.mm} mm`, face(thk(m.out.mm), faceMat(fN), mat.mdf)); add('Tashqi po‘lat list', `${t.steelOut} mm sovuq prokat`, face(thk(t.steelOut * 2), mat.steel, mat.steel)); }
-  else add('Tashqi po‘lat list + bo‘yoq', `${t.steelOut} mm, kukunli bo‘yoq`, face(thk(t.steelOut * 2), faceMat(fN), mat.steel));
+  if (m.out.k === 'mdf') { add('Tashqi panel', `MDF ${m.out.mm} mm`, face(thk(m.out.mm), faceMat(fN), mat.mdf), m.out.mm, 'panel', '#8b6a4a'); add('Tashqi po‘lat list', `${t.steelOut} mm sovuq prokat`, face(thk(t.steelOut * 2), mat.steel, mat.steel), t.steelOut, 'steel', '#8a929b'); }
+  else add('Tashqi po‘lat list + bo‘yoq', `${t.steelOut} mm, kukunli bo‘yoq`, face(thk(t.steelOut * 2), faceMat(fN), mat.steel), t.steelOut, 'steelp', '#8a929b');
   const rk = new THREE.Group(), isP = m.tier === 'premium', nV = isP ? 4 : 3, nH = isP ? 3 : 2;
   for (let i = 0; i < nV; i++) rk.add(at(box(.02, lh - .02, .04, mat.steelD, .002), -lw / 2 + .03 + i * (lw - .06) / (nV - 1), 0, 0));
   for (let i = 0; i < nH; i++) rk.add(at(box(lw - .06, .02, .032, mat.steelD, .002), 0, -lh / 2 + .25 + i * (lh - .5) / (nH - 1), 0));
   const ls = m.hinge === 'L' ? 1 : -1; rk.add(at(box(.03, .32, .06, mat.steel, .003), ls * (lw / 2 - .06), -lh * .02, 0));
   for (let k = 0; k < t.bolts; k++) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .07, 14), mat.chrome); r.rotation.z = Math.PI / 2; r.position.set(ls * (lw / 2 - .01), -lh * .12 + k * lh * .32 / (t.bolts - 1), 0); rk.add(r); }
-  add('Karkas va qulf bloki', `${t.ribs}; ${t.bolts} ta rigel`, rk);
-  add('To‘ldirgich', t.filler, box(lw - .07, lh - .06, Math.max(.03, (t.leafThk - 40) / 1000 * .6), mat.wool, .004));
+  add('Karkas va qulf bloki', `${t.ribs}; ${t.bolts} ta rigel`, rk, 0, 'frame', '#5d646c');
+  add('To‘ldirgich', t.filler, box(lw - .07, lh - .06, Math.max(.03, (t.leafThk - 40) / 1000 * .6), mat.wool, .004), Math.max(10, t.leafThk - (m.out.k === 'mdf' ? m.out.mm : 0) - m.inn.mm - t.steelOut - t.steelIn), 'fill', '#d6bf86');
   const sg = new THREE.Group();
   for (let c = 0; c < t.contours; c++) { const k = .012 * c, a = lw - .02 - 2 * k, b = lh - .02 - 2 * k; for (const [x, y, sw, sh] of [[0, b / 2, a, .008], [0, -b / 2, a, .008], [a / 2, 0, .008, b], [-a / 2, 0, .008, b]]) sg.add(at(box(sw, sh, .01, mat.rubber), x, y, c * .012)); }
-  add('Zichlagich (rezina)', t.seal, sg);
-  add('Ichki po‘lat list', `${t.steelIn} mm sovuq prokat`, face(thk(t.steelIn * 2), mat.steel, mat.steel));
-  add('Ichki panel', `MDF ${m.inn.mm} mm`, face(thk(m.inn.mm), mat.mdf, faceMat(bN)));
-  G.userData.layers = layers; G.userData.lh = lh; G.userData.lw = lw; return G;
+  add('Zichlagich (rezina)', t.seal, sg, 0, 'seal', '#222');
+  add('Ichki po‘lat list', `${t.steelIn} mm sovuq prokat`, face(thk(t.steelIn * 2), mat.steel, mat.steel), t.steelIn, 'steelin', '#8a929b');
+  add('Ichki panel', `MDF ${m.inn.mm} mm`, face(thk(m.inn.mm), mat.mdf, faceMat(bN)), m.inn.mm, 'inner', '#e9e2d6');
+  G.userData.layers = layers; G.userData.meta = meta; G.userData.lh = lh; G.userData.lw = lw; return G;
 }
 function layoutLayers(G, k) {
-  const ls = G.userData.layers, n = ls.length;
-  const sp = G.userData.sp || .5;
   /* qatlamlar mijozga nisbatan diagonal: tashqi qatlam oldinda-chapda, ichkisi orqada-o'ngda.
-     Har bir qatlamdan o'ng tomondagi ustunga uzuq-uzuq chiziq bilan izoh (infografika) */
-  const lw = G.userData.lw, lh = G.userData.lh, colX = (n - 1) / 2 * .36 + lw / 2 + .45;
+     Tanlangan qatlam oldinga chiqib, sariq ramka bilan ajralib turadi */
+  const ls = G.userData.layers, n = ls.length;
   ls.forEach((o, i) => {
-    o.position.x = (i - (n - 1) / 2) * .36 * k; o.position.z = (n - 1 - i) * (.012 + .26 * k) + .3 * k; o.rotation.y = -.42 * k;
-    const f = o.userData.info; if (!f) return; const vis = k > .7;
-    const y = lh / 2 + .05 - i * (lh - .05) / Math.max(1, n - 1), z = .9;
-    const an = V3(lw / 2 - .1, y, .01).applyAxisAngle(V3(0, 1, 0), o.rotation.y).add(o.position);
-    const lp = V3(colX, y, z);
-    f.lb.position.copy(lp).add(V3(.02, 0, 0)); f.dot.position.copy(an);
-    f.ln.geometry.setFromPoints([an, lp]); f.ln.computeLineDistances();
-    f.lb.visible = f.ln.visible = f.dot.visible = vis;
+    const f = o.userData.info; f.pop += ((st.lsel === i && k > .7 ? 1 : 0) - f.pop) * .14;
+    o.position.x = (i - (n - 1) / 2) * .36 * k - f.pop * .12; o.position.z = (n - 1 - i) * (.012 + .26 * k) + .3 * k + f.pop * .55; o.position.y = f.pop * .05;
+    o.rotation.y = -.42 * k + f.pop * .18;
+    f.bd.visible = k > .7; f.bd.element.classList.toggle('on', st.lsel === i); f.ol.material.opacity = f.pop;
   });
 }
+const LROLE = {
+  panel: 'Eshikning yuzi: rang, naqsh va dizayn. Chizilish va namlikdan himoya qiladi.',
+  steelp: 'Asosiy zirh va eshik yuzi birga: zarba va buzishga qarshi birinchi to‘siq, kukunli bo‘yoq zangdan saqlaydi.',
+  steel: 'Asosiy zirh: zarba, lom va buzishga qarshi birinchi to‘siq.',
+  frame: 'Eshikni qiyshaymasdan ushlab turadi. Ichida qulf bloki va qutiga kiradigan rigellar joylashgan.',
+  fill: 'Issiqlik va tovushni ushlab qoladi: qishda issiq, yozda salqin, ko‘cha shovqini kirmaydi.',
+  seal: 'Tirqishlarni yopadi: sovuq havo, chang, hid va shovqin ichkariga kirmaydi.',
+  steelin: 'Ikkinchi metall qatlam: eshikka qattiqlik beradi, ichki tomonni mustahkamlaydi.',
+  inner: 'Uy ichidan ko‘rinadigan tomon: dahliz interyeriga mos bezak.'
+};
+/* ichki tuzilish paneli (infografika) */
+let layTimer = null;
+function laySelect(i, user) {
+  if (!layersG) return; const meta = layersG.userData.meta, n = meta.length; st.lsel = (i + n) % n;
+  if (user) { clearInterval(layTimer); layTimer = null; }
+  const m = M[st.cur], t = T(m), it = meta[st.lsel];
+  $('laylist').querySelectorAll('button').forEach((b, k) => { b.setAttribute('aria-current', k === st.lsel); if (k === st.lsel) b.scrollIntoView({ block: 'nearest', behavior: RM ? 'auto' : 'smooth' }); });
+  $('laybar').querySelectorAll('i').forEach((b, k) => b.classList.toggle('on', k === st.lsel));
+  $('laycard').innerHTML = `<span class="ln">${st.lsel + 1}</span><div><b>${esc(it.name)}</b><small>${esc(it.sub)}</small><p>${esc(LROLE[it.key] || '')}</p></div>`;
+  $('laycount').textContent = `${st.lsel + 1} / ${n}`;
+}
+function layOpen() {
+  const meta = layersG.userData.meta, t = T(M[st.cur]);
+  $('laythk').textContent = `Tavaqa qalinligi ${t.leafThk} mm · ${meta.length} qatlam`;
+  const tot = meta.reduce((a, x) => a + Math.max(x.mm, 3), 0);
+  $('laybar').innerHTML = meta.map((x, k) => `<i style="flex:${Math.max(x.mm, 3) / tot};background:${x.color}" title="${esc(x.name)}" data-k="${k}"><em>${k + 1}</em></i>`).join('');
+  $('laylist').innerHTML = meta.map((x, k) => `<li><button data-k="${k}"><span class="ln" style="--c:${x.color}">${k + 1}</span><span><b>${esc(x.name)}</b><small>${esc(x.sub)}</small><em>${esc(LROLE[x.key] || '')}</em></span></button></li>`).join('');
+  $('lay').hidden = false; document.body.classList.add('inexp'); $('lower').classList.remove('on');
+  laySelect(0); clearInterval(layTimer); let k = 0;
+  layTimer = setInterval(() => { if (!st.exp) { clearInterval(layTimer); return; } k++; if (k >= meta.length) { clearInterval(layTimer); layTimer = null; return; } laySelect(k); }, 3200);
+}
+function layClose() { $('lay').hidden = true; document.body.classList.remove('inexp'); clearInterval(layTimer); layTimer = null; }
+$('laylist').addEventListener('click', e => { const b = e.target.closest('button'); if (b) laySelect(+b.dataset.k, true); });
+$('laybar').addEventListener('click', e => { const b = e.target.closest('i'); if (b) laySelect(+b.dataset.k, true); });
+$('layp').onclick = () => laySelect(st.lsel - 1, true); $('layn').onclick = () => laySelect(st.lsel + 1, true);
+$('layx').onclick = () => toggleExp(false);
 
 /* ================= showroom ================= */
 const world = new THREE.Group(); scene.add(world);
@@ -521,7 +551,7 @@ function poseDoor(i, side = 'out', exp = false) {
   const fov = side === 'in' ? 56 : 40;
   if (side === 'in') { const r = bays[i].room; return { p: toWorld(b, new THREE.Vector3(.25, 1.5, r.zb - r.RD + .35)), t: toWorld(b, new THREE.Vector3(0, H * .5, 0)), fov }; }
   const along = new THREE.Vector3(0, 0, 1);
-  if (exp) { const dd = Math.min(5.35, 1.3 + fitDist(H + .6, 5.2, 48)); return { p: toWorld(b, V3(-.55, 1.6, dd)), t: toWorld(b, V3(.55, H * .48, 1.0)), fov: 50 }; }
+  if (exp) { const dd = 5.3; return MOBILE ? { p: toWorld(b, V3(-.3, 1.55, dd)), t: toWorld(b, V3(-.08, H * .1, 1.1)), fov: 78 } : { p: toWorld(b, V3(-.2, 1.55, dd)), t: toWorld(b, V3(-.6, H * .5, 1.1)), fov: 52 }; }
   const d = Math.min(5.2, fitDist(H + .8, W + 1.5, fov));
   const c = toWorld(b, new THREE.Vector3(0, 0, 0));
   return { p: c.clone().add(b.n.clone().multiplyScalar(d)).add(along.clone().multiplyScalar(.55)).setY(Math.min(1.9, H * .56 + .2)), t: c.clone().setY(H * .5), fov };
@@ -599,8 +629,8 @@ function toggleExp(v) {
   if (st.exp) {
     dispose(layersG); layersG = buildLayers(M[st.cur], ...st.sizes[st.cur]);
     layersG.position.set(0, layersG.userData.lh / 2 + .03, .15); layersG.rotation.y = 0; b.g.add(layersG); layoutLayers(layersG, 0);
-    flyTo(poseDoor(st.cur, 'out', true), 1.8).then(limitOrbit);
-  } else { flyTo(poseDoor(st.cur), 1.6).then(limitOrbit); }
+    st.lsel = 0; layOpen(); flyTo(poseDoor(st.cur, 'out', true), 1.8).then(limitOrbit);
+  } else { layClose(); flyTo(poseDoor(st.cur), 1.6).then(limitOrbit); }
   ui.model();
 }
 async function goLab() {
@@ -797,7 +827,7 @@ function stepFP(dt) {
   fp.pitch = clamp(fp.pitch, -1.15, 1.1);
   const dir = V3(-Math.sin(fp.yaw) * Math.cos(fp.pitch), Math.sin(fp.pitch), -Math.cos(fp.yaw) * Math.cos(fp.pitch));
   ctl.target.copy(p).addScaledVector(dir, 2.5); cam.lookAt(ctl.target);
-  if (cam.fov !== 50 && !fly) { cam.fov += (50 - cam.fov) * Math.min(1, dt * 1.5); cam.updateProjectionMatrix(); }
+  { const fv = st.exp ? (MOBILE ? 78 : 52) : 50; if (cam.fov !== fv && !fly) { cam.fov += (fv - cam.fov) * Math.min(1, dt * 1.5); if (Math.abs(cam.fov - fv) < .01) cam.fov = fv; cam.updateProjectionMatrix(); } }
   zoneT += dt; if (zoneT > .35) { zoneT = 0; zoneUpdate(); }
 }
 /* yurganda qaysi eshik oldida turganini aniqlash */
@@ -829,6 +859,7 @@ cvs.addEventListener('pointerup', e => {
   ptrEnd(e);
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8 || busy || fly) return; down = null;
   const r = cvs.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, cam);
+  if (st.exp && layersG) { const lh2 = ray.intersectObject(layersG, true)[0]; if (lh2) { let o = lh2.object; while (o && !(o.userData.info && o.userData.info.bd)) o = o.parent; if (o) { laySelect(o.userData.info.i, true); return; } } }
   const doors = st.mode === 'lab' && lab.door ? lab.door.pick : bays.flatMap(b => b.door.pick);
   const floors = [FLOORS.hall, FLOORS.labA, FLOORS.labB, ...bays.map(b => b.floor)].filter(Boolean);
   const hit = ray.intersectObjects([...vids.map(o => o.mesh), board, ...doors, ...floors].filter(Boolean), false)[0]; if (!hit) return;
