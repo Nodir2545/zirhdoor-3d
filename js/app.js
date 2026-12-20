@@ -259,7 +259,14 @@ function buildLayers(m, w, h) {
   const fN = (m.double ? p + '_f_main' : p + '_f'), bN = (m.double ? p + '_b_main' : p + '_b');
   const G = new THREE.Group(), layers = [];
   const face = (d, a, b) => { const o = new THREE.Mesh(new THREE.BoxGeometry(lw, lh, d), [mat.mdf, mat.mdf, mat.mdf, mat.mdf, a, b]); o.castShadow = true; return o; };
-  const add = (name, sub, obj) => { const i = layers.length; const lb = label(`${esc(name)}<small>${esc(sub)}</small>`, 'tl', .5); lb.position.set(0, lh / 2 + .1 + (i % 2) * .2, 0); obj.add(lb); layers.push(obj); G.add(obj); };
+  const add = (name, sub, obj) => {
+    const i = layers.length;
+    const lb = label(`<b class="num">${i + 1}</b>${esc(name)}<small>${esc(sub)}</small>`, 'tl info', 0); G.add(lb);
+    const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V3(0, 0, 0), V3(1, 0, 0)]), new THREE.LineDashedMaterial({ color: '#9fd0f2', dashSize: .04, gapSize: .03, depthTest: false, transparent: true }));
+    ln.renderOrder = 5; ln.frustumCulled = false; G.add(ln);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(.016, 14, 10), new THREE.MeshBasicMaterial({ color: '#9fd0f2', depthTest: false, toneMapped: false })); dot.renderOrder = 6; G.add(dot);
+    obj.userData.info = { lb, ln, dot, i };
+    layers.push(obj); G.add(obj); };
   const thk = mm => Math.max(mm / 1000, .004);
   if (m.out.k === 'mdf') { add('Tashqi panel', `MDF ${m.out.mm} mm`, face(thk(m.out.mm), faceMat(fN), mat.mdf)); add('Tashqi po‘lat list', `${t.steelOut} mm sovuq prokat`, face(thk(t.steelOut * 2), mat.steel, mat.steel)); }
   else add('Tashqi po‘lat list + bo‘yoq', `${t.steelOut} mm, kukunli bo‘yoq`, face(thk(t.steelOut * 2), faceMat(fN), mat.steel));
@@ -275,12 +282,24 @@ function buildLayers(m, w, h) {
   add('Zichlagich (rezina)', t.seal, sg);
   add('Ichki po‘lat list', `${t.steelIn} mm sovuq prokat`, face(thk(t.steelIn * 2), mat.steel, mat.steel));
   add('Ichki panel', `MDF ${m.inn.mm} mm`, face(thk(m.inn.mm), mat.mdf, faceMat(bN)));
-  G.userData.layers = layers; G.userData.lh = lh; G.userData.sp = Math.max(.42, lw * .62); return G;
+  G.userData.layers = layers; G.userData.lh = lh; G.userData.lw = lw; return G;
 }
 function layoutLayers(G, k) {
   const ls = G.userData.layers, n = ls.length;
   const sp = G.userData.sp || .5;
-  ls.forEach((o, i) => { o.position.x = (i - (n - 1) / 2) * sp * k; o.position.z = (n - 1 - i) * .012 * (1 - k) + .35 * k; o.rotation.y = -.3 * k; o.children.forEach(c => { if (c.isCSS2DObject) c.visible = k > .7; }); });
+  /* qatlamlar mijozga nisbatan diagonal: tashqi qatlam oldinda-chapda, ichkisi orqada-o'ngda.
+     Har bir qatlamdan o'ng tomondagi ustunga uzuq-uzuq chiziq bilan izoh (infografika) */
+  const lw = G.userData.lw, lh = G.userData.lh, colX = (n - 1) / 2 * .36 + lw / 2 + .45;
+  ls.forEach((o, i) => {
+    o.position.x = (i - (n - 1) / 2) * .36 * k; o.position.z = (n - 1 - i) * (.012 + .26 * k) + .3 * k; o.rotation.y = -.42 * k;
+    const f = o.userData.info; if (!f) return; const vis = k > .7;
+    const y = lh / 2 + .05 - i * (lh - .05) / Math.max(1, n - 1), z = .9;
+    const an = V3(lw / 2 - .1, y, .01).applyAxisAngle(V3(0, 1, 0), o.rotation.y).add(o.position);
+    const lp = V3(colX, y, z);
+    f.lb.position.copy(lp).add(V3(.02, 0, 0)); f.dot.position.copy(an);
+    f.ln.geometry.setFromPoints([an, lp]); f.ln.computeLineDistances();
+    f.lb.visible = f.ln.visible = f.dot.visible = vis;
+  });
 }
 
 /* ================= showroom ================= */
@@ -502,17 +521,18 @@ function poseDoor(i, side = 'out', exp = false) {
   const fov = side === 'in' ? 56 : 40;
   if (side === 'in') { const r = bays[i].room; return { p: toWorld(b, new THREE.Vector3(.25, 1.5, r.zb - r.RD + .35)), t: toWorld(b, new THREE.Vector3(0, H * .5, 0)), fov }; }
   const along = new THREE.Vector3(0, 0, 1);
-  if (exp) { const c = toWorld(b, new THREE.Vector3(0, 0, 0)), nl = (M[i].tier === 'premium' || M[i].out.k === 'mdf') ? 7 : 6, span = nl * Math.max(.42, (leafDims(M[i], w, h).main[0] / 1000) * .62) + .6; const dd = Math.min(5.6, fitDist(H + 1.1, span * 1.3, fov)); return { p: c.clone().add(b.n.clone().multiplyScalar(dd)).add(along.clone().multiplyScalar(.4)).setY(1.45), t: c.clone().add(b.n.clone().multiplyScalar(.35)).setY(H * .52), fov }; }
+  if (exp) { const dd = Math.min(5.35, 1.3 + fitDist(H + .6, 5.2, 48)); return { p: toWorld(b, V3(-.55, 1.6, dd)), t: toWorld(b, V3(.55, H * .48, 1.0)), fov: 50 }; }
   const d = Math.min(5.2, fitDist(H + .8, W + 1.5, fov));
   const c = toWorld(b, new THREE.Vector3(0, 0, 0));
   return { p: c.clone().add(b.n.clone().multiplyScalar(d)).add(along.clone().multiplyScalar(.55)).setY(Math.min(1.9, H * .56 + .2)), t: c.clone().setY(H * .5), fov };
 }
 function poseLab(side = 'out') {
   return side === 'in' ? { p: new THREE.Vector3(-1.7, 1.55, LAB_DOOR - 4.2), t: new THREE.Vector3(0, 1.1, LAB_DOOR), fov: 52 }
-    : { p: new THREE.Vector3(MOBILE ? 2.2 : 2.9, 1.8, LAB_GLASS - .6), t: new THREE.Vector3(-.1, 1.15, LAB_DOOR + .3), fov: MOBILE ? 52 : 44 };
+    : { p: new THREE.Vector3(MOBILE ? 2.1 : 2.4, 1.8, LAB_GLASS - .6), t: new THREE.Vector3(-.1, 1.15, LAB_DOOR + .3), fov: MOBILE ? 52 : 44 };
 }
 function flyTo(pose, dur = 2.2, via) {
   return new Promise(res => {
+    if (fly) { const r0 = fly.res; fly = null; r0(); }
     const p0 = cam.position.clone(), t0 = ctl.target.clone(), f0 = cam.fov;
     const pts = [p0]; if (via) via.forEach(v => pts.push(v)); else { const mid = p0.clone().lerp(pose.p, .5); mid.x *= .35; mid.y = Math.max(mid.y, 1.75); pts.push(mid); } pts.push(pose.p);
     fly = { curve: new THREE.CatmullRomCurve3(pts), t0, t1: pose.t, f0, f1: pose.fov, T: 0, dur: RM ? .01 : dur, res };
@@ -770,7 +790,7 @@ function stepFP(dt) {
   const p = cam.position;
   if (fp.vel.lengthSq() > 1e-5) {
     const step = fp.vel.clone().multiplyScalar(dt), n = p.clone().add(step);
-    if (allowed(n)) p.copy(n); else { const nx = p.clone(); nx.x += step.x; const nz = p.clone(); nz.z += step.z; if (allowed(nx)) p.copy(nx); else if (allowed(nz)) p.copy(nz); else fp.vel.set(0, 0, 0); }
+    if (allowed(n) || !allowed(p)) p.copy(n); else { const nx = p.clone(); nx.x += step.x; const nz = p.clone(); nz.z += step.z; if (allowed(nx)) p.copy(nx); else if (allowed(nz)) p.copy(nz); else fp.vel.set(0, 0, 0); }
     p.y += (1.6 - p.y) * Math.min(1, dt * 2); fp.moved += fp.vel.length() * dt;
     if (fp.moved > .3) { fp.moved = 0; if (st.tour) tour(false); $('lower').classList.remove('on'); }
   }
@@ -954,7 +974,7 @@ function openContact() {
   const C = CONTACT, a = (h, t, cls = '') => `<a class="cbtn ${cls}" href="${esc(h)}" target="_blank" rel="noopener">${t}</a>`;
   $('cbody').innerHTML = `<p class="cl">Showroom manzili</p><p class="cv">${esc(C.address)}</p>
     <p class="cl">Telefon</p>${C.phones.map(p => `<p class="cv"><a href="tel:${esc(p.replace(/\s/g, ''))}">${esc(p)}</a></p>`).join('')}
-    <div class="cacts">${a(C.tgManager, 'Menejerga yozish (Telegram)', 'pri')}${a(C.instagram, 'Instagram')}${a(C.tgChannel, 'Telegram kanal')}${a('https://yandex.uz/maps/?text=' + encodeURIComponent('Sergeli Index bozori'), 'Xaritada ochish')}</div>
+    <div class="cacts">${a(C.tgManager, 'Menejerga yozish (Telegram)', 'pri')}${a(C.instagram, 'Instagram')}${a(C.tgChannel, 'Telegram kanal')}${a(`https://yandex.uz/maps/?rtext=~${C.geo[0]},${C.geo[1]}&rtt=auto`, 'Yandex Navigator: yo‘l')}${a(`yandexnavi://build_route_on_map?lat_to=${C.geo[0]}&lon_to=${C.geo[1]}`, 'Navigator ilovasida ochish')}</div>
     <p class="cn">Instagram: ${esc(C.instagram.replace('https://www.', ''))} · Telegram: ${esc(C.tgManager.replace('https://', ''))} · Kanal: ${esc(C.tgChannel.replace('https://', ''))}</p>`;
   $('cmodal').showModal();
 }
@@ -965,7 +985,7 @@ function resize() {
   cam.aspect = w / h; cam.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(host);
-const clock = new THREE.Clock(); let introT = -1, time = 0;
+const clock = new THREE.Clock(); let introT = -1, time = 0, busyT = 0;
 function stepLeaves(d, dt) { if (!d) return; d.leaves.forEach(l => {
   if (l.handles.length) { const want = (l.target === 1 && l.t < .12) || (l.target === 0 && l.t > .02 && l.t < .1) ? -.55 : 0; l.hang += (want - l.hang) * Math.min(1, dt * 12); l.handles.forEach(h => h.userData.lev.rotation.z = l.hang * h.userData.dir); }
   const lag = l.handles.length && l.target === 1 && l.t < .02 && l.hang > -.4 ? 0 : 1;
@@ -980,6 +1000,7 @@ function tick() {
   }
   const md = MOOD[st.factor] || MOOD.null; if (introT < 0) labLight.intensity += ((st.mode === 'lab' ? md.li : .6) - labLight.intensity) * Math.min(1, dt * 2);
   homeLight.intensity = st.mode === 'lab' ? 3 : .8;
+  if (busy && !fly && !face) { if ((busyT += dt) > 2.5) busy = false; } else busyT = 0;
   if (!stepFly(dt) && !fly) stepFP(dt);
   bays.forEach(b => stepLeaves(b.door, dt)); stepLeaves(lab.door, dt);
   if (layersG) { expT += ((st.exp ? 1 : 0) - expT) * Math.min(1, dt * 2.8); layoutLayers(layersG, expT); const b = bays[st.cur]; if (b) b.door.leaves.forEach(l => l.piv.visible = expT < .05); if (!st.exp && expT < .01) { dispose(layersG); layersG = null; } }

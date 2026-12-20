@@ -35,6 +35,7 @@ export const SMART = ['3D yuzni tanish (AI kamera)', 'Barmoq izi', 'PIN-kod', 'I
 /* Showroom bilan bog'lanish */
 export const CONTACT = {
   address: 'Sergeli, «Index» bozori, E1-1119',
+  geo: [41.200307, 69.237606],   /* Tashkent INDeX bozori (Yandex xarita koordinatasi) */
   phones: ['+998 95 028 98 88', '+998 91 008 78 88'],
   instagram: 'https://www.instagram.com/zirhdoor/',
   tgChannel: 'https://t.me/sinogate',
